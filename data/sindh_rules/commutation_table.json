@@ -1,0 +1,24 @@
+{
+  "metadata": {
+    "title": "Official Pension Commutation Table (Years Purchase by Age Next Birthday)",
+    "notes": "Standard Finance Division / AG Sindh commutation table. Superannuation at age 60 uses 12.3719."
+  },
+  "age_next_birthday_factors": {
+    "45": 21.1680,
+    "46": 20.5797,
+    "47": 19.9896,
+    "48": 19.3988,
+    "49": 18.8084,
+    "50": 18.2194,
+    "51": 17.6327,
+    "52": 17.0493,
+    "53": 16.4702,
+    "54": 15.8965,
+    "55": 15.1478,
+    "56": 14.5602,
+    "57": 13.9888,
+    "58": 13.4340,
+    "59": 12.8953,
+    "60": 12.3719
+  }
+}

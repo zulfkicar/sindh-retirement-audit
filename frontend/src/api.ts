@@ -1,0 +1,69 @@
+import type {
+  CalculationResult,
+  EmployeeProfile,
+  SimulationConfig,
+  SimulationResult,
+} from "./types";
+
+const API_BASE = import.meta.env.VITE_API_BASE || "";
+
+export async function fetchPresets(): Promise<EmployeeProfile[]> {
+  const res = await fetch(`${API_BASE}/api/presets`);
+  if (!res.ok) throw new Error(`Failed to fetch presets (${res.status})`);
+  return res.json();
+}
+
+export async function fetchRules(): Promise<Record<string, any>> {
+  const res = await fetch(`${API_BASE}/api/rules`);
+  if (!res.ok) throw new Error(`Failed to fetch rules (${res.status})`);
+  return res.json();
+}
+
+export async function calculateRetirement(
+  profile: EmployeeProfile
+): Promise<CalculationResult> {
+  const res = await fetch(`${API_BASE}/api/calculate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Calculation failed" }));
+    throw new Error(err.detail || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function runMonteCarloSimulation(
+  profile: EmployeeProfile,
+  config: SimulationConfig
+): Promise<SimulationResult> {
+  const res = await fetch(`${API_BASE}/api/simulate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile, config }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Simulation failed" }));
+    throw new Error(err.detail || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function downloadAuditExcel(profile: EmployeeProfile): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/export/excel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+  if (!res.ok) throw new Error(`Failed to export Excel (${res.status})`);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `sindh_retirement_audit_${profile.id}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

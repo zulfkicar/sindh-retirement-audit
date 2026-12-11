@@ -1,0 +1,173 @@
+from __future__ import annotations
+
+from typing import Literal, Optional
+from pydantic import BaseModel, Field, field_validator
+import re
+
+YM_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+def _validate_ym(v: str) -> str:
+    if not YM_PATTERN.match(v):
+        raise ValueError(f"Expected YYYY-MM format, got '{v}'")
+    return v
+
+
+class BpsPeriod(BaseModel):
+    effective_from: str = Field(..., description="YYYY-MM when this BPS started")
+    bps: int = Field(..., ge=16, le=20)
+    designation: str = Field(default="College Faculty")
+
+    @field_validator("effective_from")
+    @classmethod
+    def check_ym(cls, v: str) -> str:
+        return _validate_ym(v)
+
+
+class SubscriptionOverride(BaseModel):
+    from_ym: str
+    to_ym: str
+    monthly_amount: float = Field(..., ge=0)
+    note: str = ""
+
+    @field_validator("from_ym", "to_ym")
+    @classmethod
+    def check_ym(cls, v: str) -> str:
+        return _validate_ym(v)
+
+
+class GpFundAdvance(BaseModel):
+    id: str
+    date_ym: str = Field(..., description="YYYY-MM when advance was drawn")
+    amount: float = Field(..., gt=0)
+    advance_type: Literal["refundable", "non_refundable"]
+    recovery_start_ym: Optional[str] = None
+    recovery_installments: int = Field(default=0, ge=0)
+    recovery_monthly: float = Field(default=0.0, ge=0)
+    note: str = ""
+
+    @field_validator("date_ym")
+    @classmethod
+    def check_date_ym(cls, v: str) -> str:
+        return _validate_ym(v)
+
+    @field_validator("recovery_start_ym")
+    @classmethod
+    def check_rec_ym(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or v == "":
+            return None
+        return _validate_ym(v)
+
+
+class AgSindhSlip(BaseModel):
+    fiscal_year: str = Field(..., description="e.g. '2023-24'")
+    reported_closing_balance: float = Field(..., ge=0)
+    reported_profit: Optional[float] = Field(default=None, ge=0)
+    note: str = ""
+
+
+class LeaveServicePeriod(BaseModel):
+    id: str
+    from_ym: str
+    to_ym: str
+    duty_type: Literal["vacation_full", "vacation_partial", "non_vacation"]
+    vacation_days_not_availed: int = Field(default=0, ge=0)
+    total_vacation_days: int = Field(default=60, gt=0)
+    lfp_taken_days: float = Field(default=0.0, ge=0)
+    lhp_taken_days: float = Field(default=0.0, ge=0)
+    eol_months: int = Field(default=0, ge=0)
+    note: str = ""
+
+    @field_validator("from_ym", "to_ym")
+    @classmethod
+    def check_ym(cls, v: str) -> str:
+        return _validate_ym(v)
+
+
+class ProjectionAssumptions(BaseModel):
+    future_gp_profit_rate: float = Field(default=11.5, ge=0, le=30)
+    expected_bps20_promotion_ym: Optional[str] = None
+    early_retirement_ym: Optional[str] = Field(
+        default=None,
+        description="Optional voluntary/early retirement month (YYYY-MM) prior to superannuation",
+    )
+    annual_adhoc_pay_increase_pct: float = Field(
+        default=0.0,
+        ge=0,
+        le=25,
+        description="Optional smoothed annual % growth applied every July 1 (0% = strict Dec 1 stage increments only)",
+    )
+    future_pay_revision_pct: float = Field(default=0.0, ge=0, le=50)
+    future_pay_revision_ym: Optional[str] = None
+    rbps_merger_year: Optional[int] = Field(
+        default=None,
+        ge=2027,
+        le=2035,
+        description="Year of next Revised Basic Pay Scale merger (applies Jul 1 of that year)",
+    )
+    merge_ara_2023: bool = Field(default=True, description="Merge frozen ARA-2023 (30% of PS-2022)")
+    merge_ara_2024: bool = Field(default=True, description="Merge frozen ARA-2024 (22% of PS-2022)")
+    merge_ara_2026: bool = Field(default=True, description="Merge ARA-2026 (7% of RBPS-2026)")
+    merge_future_ara_pct: float = Field(
+        default=0.0,
+        ge=0,
+        le=50,
+        description="Additional % from post-2026 ARAs merged in the same revision",
+    )
+    use_36_month_average_pay: bool = Field(
+        default=False,
+        description="Toggle between last drawn basic pay vs 36-month average basic pay",
+    )
+    commutation_percentage: float = Field(default=35.0, ge=0, le=35)
+    lpr_option: Literal["encash", "avail_lpr"] = "encash"
+    include_group_insurance_refund: bool = False
+    group_insurance_override_amount: float = Field(default=0.0, ge=0)
+    pension_medical_allowance_monthly: float = Field(default=0.0, ge=0)
+    bps20_orderly_allowance_monthly: float = Field(default=14000.0, ge=0)
+    cumulative_pension_increase_pct: float = Field(default=0.0, ge=0, le=100)
+    pending_recoveries_hba_car: float = Field(default=0.0, ge=0)
+
+    @field_validator("expected_bps20_promotion_ym", "early_retirement_ym", "future_pay_revision_ym")
+    @classmethod
+    def check_opt_ym(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or v == "":
+            return None
+        return _validate_ym(v)
+
+
+class EmployeeProfile(BaseModel):
+    id: str
+    name: str
+    relation: str = Field(default="Parent")
+    department: str = Field(default="College Education Department, Govt of Sindh")
+    date_of_birth: str = Field(..., description="YYYY-MM-DD")
+    joining_ym: str = Field(..., description="YYYY-MM of regular service start")
+    retirement_ym: str = Field(..., description="YYYY-MM of retirement")
+    current_bps: int = Field(default=19, ge=16, le=20)
+    current_basic_pay: float = Field(..., gt=0, description="Current running basic pay (RBPS-2026)")
+    current_pay_as_of_ym: str = Field(default="2026-12")
+    additional_pensionable_pay: float = Field(default=0.0, ge=0)
+    senior_post_allowance: float = Field(default=0.0, ge=0)
+    ara_2023_frozen: float = Field(
+        default=0.0, ge=0, description="Exact frozen ARA-2023 (30%) amount from 2026 pay slip"
+    )
+    ara_2024_frozen: float = Field(
+        default=0.0, ge=0, description="Exact frozen ARA-2024 (22%) amount from 2026 pay slip"
+    )
+    interest_free_gp_fund: bool = False
+    stop_gp_deductions_months_before_retirement: int = Field(default=0, ge=0, le=12)
+    opening_gp_balance: float = Field(
+        default=0.0, ge=0, description="Usually 0 for full reconstruction from start of service"
+    )
+    bps_history: list[BpsPeriod] = Field(default_factory=list)
+    subscription_overrides: list[SubscriptionOverride] = Field(default_factory=list)
+    gp_advances: list[GpFundAdvance] = Field(default_factory=list)
+    profit_rate_overrides: dict[str, float] = Field(default_factory=dict)
+    ag_sindh_slips: list[AgSindhSlip] = Field(default_factory=list)
+    leave_periods: list[LeaveServicePeriod] = Field(default_factory=list)
+    assumptions: ProjectionAssumptions = Field(default_factory=ProjectionAssumptions)
+
+    @field_validator("joining_ym", "retirement_ym", "current_pay_as_of_ym")
+    @classmethod
+    def check_ym(cls, v: str) -> str:
+        return _validate_ym(v)

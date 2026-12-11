@@ -1,0 +1,46 @@
+{
+  "metadata": {
+    "title": "Government of Sindh Pension, Leave & Retirement Grant Rules (Legacy Defined Benefit)",
+    "applicable_to": "Regular Sindh Civil Servants (College Education Department) appointed prior to Sindh Defined Contribution Pension Rules 2025"
+  },
+  "pension": {
+    "formula_numerator": 7,
+    "formula_denominator": 300,
+    "max_qualifying_service_years": 30,
+    "max_commutation_ratio": 0.35,
+    "net_pension_ratio": 0.65,
+    "early_retirement_penalty_by_age": {
+      "55": 0.10,
+      "56": 0.08,
+      "57": 0.06,
+      "58": 0.04,
+      "59": 0.02,
+      "60": 0.00
+    },
+    "medical_allowance_bps16_to_22_ratio": 0.20,
+    "default_cumulative_pension_increase_pct": 0.0,
+    "bps20_senior_post_allowance_default": 1100,
+    "bps20_orderly_allowance_monthly_default": 14000
+  },
+  "leave": {
+    "rule_reference": "Sindh Civil Servants Leave Rules, 1986 (Rule 5 & Rule 20)",
+    "vacation_full_days_per_month": 1,
+    "non_vacation_days_per_month": 4,
+    "partial_vacation_bonus_max_days": 30,
+    "max_encashable_days": 365,
+    "days_per_month_divisor": 30
+  },
+  "grants": {
+    "benevolent_farewell_grant_months_basic_pay": 1.0,
+    "group_insurance_retirement_refund_enabled": false,
+    "group_insurance_default_amount": 0,
+    "group_insurance_sum_assured_by_bps": {
+      "16": 500000,
+      "17": 600000,
+      "18": 700000,
+      "19": 850000,
+      "20": 1000000
+    },
+    "group_insurance_note": "In Sindh, Group Insurance (State Life) is currently a risk-only policy (in-service death / 5 yrs post-retirement), not a maturity refund on superannuation. Toggle enabled to model a KP/Balochistan-style retirement payout."
+  }
+}

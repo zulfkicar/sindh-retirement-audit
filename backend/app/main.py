@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
+
+from app.engine.monte_carlo import SimulationRequest, run_monte_carlo
+from app.engine.orchestrator import evaluate_with_scenarios, get_starter_presets
+from app.export_excel import build_audit_workbook
+from app.models import EmployeeProfile
+from app.rules_loader import load_all_rules, reload_rules
+
+app = FastAPI(
+    title="Sindh Govt Retirement & GP Fund Audit API",
+    version="1.0.0",
+    description="Deterministic accounting engine for Govt of Sindh College Education Department retirement audit and projection.",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "service": "sindh-retirement-audit"}
+
+
+@app.get("/api/rules")
+def get_rules() -> dict:
+    return load_all_rules()
+
+
+@app.get("/api/kb")
+def get_symbolic_kb() -> dict:
+    """Standalone Symbolic AI Knowledge Base endpoint for lightweight / in-browser agents."""
+    return load_all_rules()["symbolic_kb"]
+
+
+@app.post("/api/rules/reload")
+def refresh_rules() -> dict:
+    return reload_rules()
+
+
+@app.get("/api/presets")
+def get_presets() -> list[dict]:
+    return [p.model_dump() for p in get_starter_presets()]
+
+
+@app.post("/api/calculate")
+def calculate(profile: EmployeeProfile) -> dict:
+    try:
+        rules = load_all_rules()
+        return evaluate_with_scenarios(profile, rules)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/simulate")
+def simulate(req: SimulationRequest) -> dict:
+    try:
+        rules = load_all_rules()
+        return run_monte_carlo(req.profile, rules, req.config)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/export/excel")
+def export_excel(profile: EmployeeProfile) -> Response:
+    try:
+        rules = load_all_rules()
+        result = evaluate_with_scenarios(profile, rules)
+        xlsx_bytes = build_audit_workbook(result)
+        safe_id = "".join(c if c.isalnum() or c in "-_" else "_" for c in profile.id)
+        return Response(
+            content=xlsx_bytes,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="sindh_retirement_audit_{safe_id}.xlsx"'
+            },
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

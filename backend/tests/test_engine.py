@@ -1,0 +1,319 @@
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from app.engine.gp_fund import reconstruct_gp_fund
+from app.engine.leave import calculate_leave_account
+from app.engine.orchestrator import evaluate_with_scenarios, get_starter_presets
+from app.engine.pension import calculate_pension_and_grants, project_basic_pay_series
+from app.main import app
+from app.models import (
+    AgSindhSlip,
+    BpsPeriod,
+    EmployeeProfile,
+    GpFundAdvance,
+    LeaveServicePeriod,
+    ProjectionAssumptions,
+    SubscriptionOverride,
+)
+from app.rules_loader import load_all_rules
+
+client = TestClient(app)
+
+
+def test_gp_fund_exact_annual_formula():
+    """
+    Verify exact Pakistan / AG Sindh formula:
+    12 months of Rs. 10,000 subscription in FY 2022-23 at 12.00% rate:
+    Monthly closing balances: 10k, 20k, ..., 120k -> sum = 780,000
+    Annual profit = (780,000 * 12) / 1200 = 7,800
+    Closing balance = 120,000 + 7,800 = 127,800
+    """
+    rules = load_all_rules()
+    profile = EmployeeProfile(
+        id="test-gp",
+        name="Test Officer",
+        date_of_birth="1965-06-30",
+        joining_ym="2022-07",
+        retirement_ym="2023-06",
+        current_bps=19,
+        current_basic_pay=150000,
+        subscription_overrides=[
+            SubscriptionOverride(from_ym="2022-07", to_ym="2023-06", monthly_amount=10000)
+        ],
+        profit_rate_overrides={"2022-23": 12.0},
+        ag_sindh_slips=[
+            AgSindhSlip(fiscal_year="2022-23", reported_closing_balance=120000)
+        ],
+    )
+    res = reconstruct_gp_fund(profile, rules)
+    assert res["total_subscriptions"] == 120000
+    assert res["total_profit_earned"] == 7800
+    assert res["final_balance"] == 127800
+    assert res["latest_ag_audit_variance"] == 7800
+    assert res["audit_findings"][0]["status"] == "AUDIT_FLAG"
+
+
+def test_gp_fund_refundable_and_non_refundable_advances():
+    rules = load_all_rules()
+    profile = EmployeeProfile(
+        id="test-adv",
+        name="Test Advance",
+        date_of_birth="1970-01-01",
+        joining_ym="2021-07",
+        retirement_ym="2023-06",
+        current_bps=19,
+        current_basic_pay=150000,
+        interest_free_gp_fund=True,
+        subscription_overrides=[
+            SubscriptionOverride(from_ym="2021-07", to_ym="2023-06", monthly_amount=10000)
+        ],
+        gp_advances=[
+            GpFundAdvance(
+                id="a1",
+                date_ym="2022-01",
+                amount=30000,
+                advance_type="refundable",
+                recovery_start_ym="2022-02",
+                recovery_installments=6,
+                recovery_monthly=5000,
+            ),
+            GpFundAdvance(
+                id="a2",
+                date_ym="2023-01",
+                amount=50000,
+                advance_type="non_refundable",
+            ),
+        ],
+    )
+    res = reconstruct_gp_fund(profile, rules)
+    # 24 months * 10,000 = 240,000; -30k + 30k recovered - 50k non-refundable = 190,000
+    assert res["total_profit_earned"] == 0
+    assert res["final_balance"] == 190000
+
+
+def test_sindh_leave_rules_vacation_vs_non_vacation():
+    rules = load_all_rules()["pension_and_grants"]
+    profile = EmployeeProfile(
+        id="test-leave",
+        name="College Faculty",
+        date_of_birth="1969-09-15",
+        joining_ym="1999-07",
+        retirement_ym="2029-06",
+        current_bps=19,
+        current_basic_pay=180000,
+        leave_periods=[
+            # 25 years (300 months) full vacation -> 300 days earned, 40 days LFP taken -> 260 net
+            LeaveServicePeriod(
+                id="p1",
+                from_ym="1999-07",
+                to_ym="2024-06",
+                duty_type="vacation_full",
+                lfp_taken_days=40,
+            ),
+            # 5 years (60 months) non-vacation (Principal) -> 240 days earned
+            LeaveServicePeriod(
+                id="p2",
+                from_ym="2024-07",
+                to_ym="2029-06",
+                duty_type="non_vacation",
+                lfp_taken_days=0,
+            ),
+        ],
+        assumptions=ProjectionAssumptions(lpr_option="encash"),
+    )
+    res = calculate_leave_account(profile, final_basic_pay=180000, rules=rules)
+    assert res["total_earned_days"] == 540.0
+    assert res["total_debited_days"] == 40.0
+    assert res["net_lfp_balance_days"] == 500.0
+    assert res["eligible_days_capped_365"] == 365.0
+    # 180,000 / 30 * 365 = 2,190,000
+    assert res["actual_encashment_amount"] == 2190000
+
+
+def test_pension_and_commutation_at_age_60():
+    rules = load_all_rules()
+    profile = EmployeeProfile(
+        id="test-pen",
+        name="Senior Associate Prof",
+        date_of_birth="1969-09-15",
+        joining_ym="1999-09",
+        retirement_ym="2029-09",
+        current_bps=19,
+        current_basic_pay=200000,
+        current_pay_as_of_ym="2029-09",
+        assumptions=ProjectionAssumptions(commutation_percentage=35.0),
+    )
+    pay_proj = project_basic_pay_series(profile, rules)
+    res = calculate_pension_and_grants(profile, pay_proj, total_eol_months=0, rules=rules)
+    # Gross = 200,000 * 30 * 7 / 300 = 140,000
+    assert res["gross_monthly_pension"] == 140000
+    # Commuted 35% = 49,000/mo -> * 12 * 12.3719 = 7,274,677
+    assert res["commuted_monthly_portion"] == 49000
+    assert res["commutation_lump_sum"] == 7274677
+    # Net base 65% = 91,000
+    assert res["net_monthly_pension_base"] == 91000
+    assert res["benevolent_farewell_grant"] == 200000
+    assert res["group_insurance_payout"] == 0
+
+
+def test_api_endpoints_and_presets():
+    health = client.get("/api/health")
+    assert health.status_code == 200
+
+    presets = client.get("/api/presets")
+    assert presets.status_code == 200
+    data = presets.json()
+    assert len(data) == 2
+
+    calc = client.post("/api/calculate", json=data[0])
+    assert calc.status_code == 200
+    body = calc.json()
+    assert body["summary"]["net_cash_at_retirement"] > 0
+    assert "scenarios" in body
+
+    xlsx = client.post("/api/export/excel", json=data[0])
+    assert xlsx.status_code == 200
+    assert (
+        xlsx.headers["content-type"]
+        == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    assert len(xlsx.content) > 2000
+
+
+def test_bps16_starting_grade_supported():
+    rules = load_all_rules()
+    profile = EmployeeProfile(
+        id="test-bps16",
+        name="Starting BPS-16 Officer",
+        date_of_birth="1970-01-01",
+        joining_ym="2022-07",
+        retirement_ym="2026-12",
+        current_bps=16,
+        current_basic_pay=33720,
+        current_pay_as_of_ym="2026-07",
+        bps_history=[BpsPeriod(effective_from="2022-07", bps=16, designation="Starting Role")],
+    )
+    res = evaluate_with_scenarios(profile, rules)
+    # 2022-07 uses BPS-16 slab Rs. 5,010; 2026-10 uses RBPS-2026 BPS-16 slab Rs. 5,962
+    first_mo = res["gp_fund"]["monthly_ledger"][0]
+    last_mo = res["gp_fund"]["monthly_ledger"][-1]
+    assert first_mo["bps"] == 16
+    assert first_mo["subscription"] == 5010
+    assert last_mo["subscription"] == 5962
+    # Dec 2026 increment adds Rs. 2,720 to Rs. 33,720 -> Rs. 36,440
+    assert res["pay_projection"]["final_basic_pay"] == 36440
+
+
+def test_bps20_allowances_and_annual_adhoc_growth():
+    rules = load_all_rules()
+    profile = EmployeeProfile(
+        id="test-bps20-adhoc",
+        name="BPS-20 Promotee",
+        date_of_birth="1972-10-21",
+        joining_ym="1997-03",
+        retirement_ym="2028-10",
+        current_bps=19,
+        current_basic_pay=200000,
+        current_pay_as_of_ym="2026-12",
+        assumptions=ProjectionAssumptions(
+            expected_bps20_promotion_ym="2028-01",
+            annual_adhoc_pay_increase_pct=10.0,
+            bps20_orderly_allowance_monthly=14000,
+        ),
+    )
+    res = evaluate_with_scenarios(profile, rules)
+    pg = res["pension_and_grants"]
+    assert res["pay_projection"]["final_bps"] == 20
+    # Two July 10% compounding steps (Jul 2027, Jul 2028) + Dec 2027 inc + BPS-20 fixation > 250k
+    assert res["pay_projection"]["final_basic_pay"] > 250000
+    assert pg["senior_post_allowance_included"] == 1100
+    assert pg["monthly_orderly_allowance"] == 14000
+    assert res["leave"]["encashment_base_monthly"] == res["pay_projection"]["final_basic_pay"] + 1100
+
+
+def test_exact_ara_based_rbps_merger():
+    rules = load_all_rules()
+    profile = EmployeeProfile(
+        id="test-ara-merger",
+        name="ARA Merger Test",
+        date_of_birth="1972-10-21",
+        joining_ym="1997-03",
+        retirement_ym="2030-08",
+        current_bps=19,
+        current_basic_pay=214510,
+        current_pay_as_of_ym="2030-06",
+        ara_2023_frozen=45378,
+        ara_2024_frozen=36267,
+        assumptions=ProjectionAssumptions(
+            rbps_merger_year=2030,
+            merge_ara_2023=True,
+            merge_ara_2024=True,
+            merge_ara_2026=True,
+            merge_future_ara_pct=0.0,
+        ),
+    )
+    res = evaluate_with_scenarios(profile, rules)
+    # 214,510 + 45,378 + 36,267 + (0.07 * 214,510 = 15,015.7) = 311,171
+    assert res["pay_projection"]["final_basic_pay"] == 311171
+    jul_row = [r for r in res["pay_projection"]["monthly_pay_series"] if r["ym"] == "2030-07"][0]
+    assert "RBPS-2030 Merger" in jul_row["event"]
+    assert "ARA-23 + ARA-24 + ARA-26 7%" in jul_row["event"]
+
+
+def test_early_voluntary_retirement_comparison():
+    rules = load_all_rules()
+    presets = get_starter_presets()
+    father = presets[1]  # Demo Officer B, retires 2032-10, 35+ yrs service
+    father.assumptions.early_retirement_ym = "2029-10"  # 3 years early -> Age 57 -> 6% penalty
+    res = evaluate_with_scenarios(father, rules)
+    assert res["is_early_retirement"] is True
+    assert res["retirement_ym"] == "2029-10"
+    cmp = res["early_retirement_comparison"]
+    assert cmp is not None
+    assert cmp["early_penalty_pct"] == 6.0
+    assert cmp["voluntary_eligible"] is True
+    assert cmp["net_cash_diff"] < 0
+    assert cmp["monthly_pension_diff"] < 0
+
+
+def test_monte_carlo_1000_simulations_endpoint():
+    presets = get_starter_presets()
+    resp = client.post(
+        "/api/simulate",
+        json={
+            "profile": presets[1].model_dump(),
+            "config": {"n_simulations": 1000, "seed": 42},
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["n_simulations"] == 1000
+    nc = body["net_cash"]
+    assert nc["min"] <= nc["p10"] <= nc["p50"] <= nc["p90"] <= nc["max"]
+    assert sum(b["count"] for b in nc["histogram"]) == 1000
+    assert len(body["convergence"]) >= 10
+    assert len(body["sensitivity"]) == 5
+
+
+def test_symbolic_reasoner_and_kb_endpoint():
+    kb_resp = client.get("/api/kb")
+    assert kb_resp.status_code == 200
+    kb = kb_resp.json()
+    assert len(kb["rules"]) >= 10
+
+    presets = get_starter_presets()
+    rules = load_all_rules()
+
+    # Officer A triggers GPF audit flag, Dec 1 Pay Fixation Option (promoted Nov 2026), and Leave < 365d
+    officer_a_res = evaluate_with_scenarios(presets[0], rules)
+    officer_a_ids = {a["rule_id"] for a in officer_a_res["advisories"]}
+    assert "SINDH-GPF-AUDIT-01" in officer_a_ids
+    assert "SINDH-PAY-OPT-01" in officer_a_ids
+    assert "SINDH-LEAVE-VAC-01" in officer_a_ids
+
+    # Demo Officer B triggers GPF audit flag and BPS-19 Max Stage Ceiling
+    officer_b_res = evaluate_with_scenarios(presets[1], rules)
+    officer_b_ids = {a["rule_id"] for a in officer_b_res["advisories"]}
+    assert "SINDH-GPF-AUDIT-01" in officer_b_ids
+    assert "SINDH-PAY-CEIL-01" in officer_b_ids

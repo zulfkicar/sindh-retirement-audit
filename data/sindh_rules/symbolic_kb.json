@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0.0",
+  "jurisdiction": "Government of Sindh, Pakistan",
+  "designed_for": "Lightweight / In-Browser Agentic AI & Deterministic Rule Evaluation",
+  "rules": [
+    {
+      "id": "SINDH-GPF-AUDIT-01",
+      "category": "gp_fund",
+      "title": "AG Sindh GP Fund Understatement Detected",
+      "authority": "Sindh General Provident Fund Rules & AG Sindh GPF Broadsheet Procedure",
+      "severity": "action_required",
+      "predicate": "gp_fund.latest_ag_audit_variance > 5000",
+      "summary": "Reconstructed GP Fund balance exceeds AG Sindh's reported balance by more than Rs. 5,000.",
+      "recommended_action": "Submit a written request through your College DDO to your AG Sindh GPF Section for a complete year-wise GPF Broadsheet from date of joining, and attach the Export Audit Excel workbook to claim missing credits and backdated compound profit.",
+      "keywords": ["gp fund", "ag sindh", "missing credit", "discrepancy", "audit", "understated", "broadsheet"]
+    },
+    {
+      "id": "SINDH-GPF-CUTOFF-01",
+      "category": "gp_fund",
+      "title": "3-Month Pre-Retirement GP Fund Deduction Cutoff",
+      "authority": "General Provident Fund Rules (Pakistan / AGPR / AG Sindh Final Settlement Procedure)",
+      "severity": "info",
+      "predicate": "profile.stop_gp_deductions_months_before_retirement == 3",
+      "summary": "Monthly GP Fund payroll deductions stop 3 months before superannuation so the DDO and AG Sindh can freeze and reconcile the final ledger; existing balance continues earning annual markup until retirement.",
+      "recommended_action": "Initiate GP Fund final payment forms (14th Schedule) 6 months before retirement and confirm with your DDO that GPF payroll deductions halt 3 months prior.",
+      "keywords": ["stop", "cutoff", "3 months", "final payment", "gp fund", "discontinue"]
+    },
+    {
+      "id": "SINDH-PAY-OPT-01",
+      "category": "pay_fixation",
+      "title": "December 1 Pay Fixation Option Window (Promoted Jun 2 – Nov 30)",
+      "authority": "Sindh Civil Services Pay Fixation Rules (FR-22 / Option on Promotion)",
+      "severity": "opportunity",
+      "predicate": "recent_promotion_in_jun_to_nov_window",
+      "summary": "An officer promoted between June 2 and November 30 may submit a written Option within 6 months to fix promotion pay from December 1 (taking the lower-grade Dec 1 increment first), permanently gaining 1 full stage higher in the new grade.",
+      "recommended_action": "Check with your DDO/Accounts clerk whether a Dec 1 Pay Fixation Option Certificate was attached to the promotion pay-fixation bill. If within 6 months of promotion, submitting it permanently increases Basic Pay, Commutation, Leave Encashment, and lifetime pension.",
+      "keywords": ["promotion", "pay fixation", "option", "december 1", "increment", "stage", "fr-22"]
+    },
+    {
+      "id": "SINDH-PAY-CEIL-01",
+      "category": "pay_fixation",
+      "title": "Basic Pay Hits Scale Ceiling (Max Stage) Before Retirement",
+      "authority": "Sindh Revised Basic Pay Scales-2026 (RBPS-2026)",
+      "severity": "warning",
+      "predicate": "pay_projection.final_stage >= pay_projection.final_max_stages",
+      "summary": "Projected Basic Pay reaches the maximum stage of the current BPS prior to retirement, meaning annual December 1 increments stop accruing unless promoted to the next grade or a new RBPS revision occurs.",
+      "recommended_action": "Track eligibility for next-grade promotion (e.g., BPS-20) or model a future RBPS merger in the Overview tab to evaluate the impact on final pensionable emoluments.",
+      "keywords": ["ceiling", "max stage", "stagnation", "increment", "bps-19", "bps-20"]
+    },
+    {
+      "id": "SINDH-LEAVE-VAC-01",
+      "category": "leave",
+      "title": "Earned Leave Below 365-Day Encashment Cap (Vacation Department)",
+      "authority": "Sindh Civil Servants Leave Rules, 1986 — Rule 5 (Vacation Dept) & Rule 20 (LPR)",
+      "severity": "opportunity",
+      "predicate": "leave.shortfall_from_365_days > 0",
+      "summary": "Teaching faculty in Vacation Departments earn 1 day/month (12 days/year) during full-vacation years, which can leave total Earned Leave below the 365-day maximum encashment ceiling.",
+      "recommended_action": "Verify your Service Book for any Principal, Directorate, administrative, or vacation-detention duty periods (which earn 4 days/month or proportionate 30 days/year) and ensure Casual/Maternity Leave was never mistakenly debited from LFP.",
+      "keywords": ["leave", "lpr", "encashment", "vacation", "365", "college", "earned leave", "shortfall"]
+    },
+    {
+      "id": "SINDH-PEN-EARLY-01",
+      "category": "pension",
+      "title": "Voluntary / Early Retirement Eligibility & Rule 3.5 Penalty",
+      "authority": "West Pakistan Civil Services Pension Rules (as applied in Sindh) — Rule 3.5 Amendment",
+      "severity": "warning",
+      "predicate": "is_early_retirement == true",
+      "summary": "Voluntary retirement in Sindh requires at least 25 years of qualifying service and carries a graduated pension cut of 2% per year below age 60 (up to 10% at age 55), partially offset by a higher Age Next Birthday commutation multiplier.",
+      "recommended_action": "Review the Early Retirement vs. Age 60 comparison banner to weigh foregone GP Fund compounding and monthly pension reduction against the higher commutation factor.",
+      "keywords": ["early retirement", "voluntary", "rule 3.5", "penalty", "25 years", "age 55"]
+    },
+    {
+      "id": "SINDH-PEN-DC-2025",
+      "category": "pension",
+      "title": "Sindh Defined Contribution Pension Rules 2025 Guardrail",
+      "authority": "Sindh Civil Servants (Amendment) Act 2024 & Sindh Defined Contribution Pension Rules 2025",
+      "severity": "action_required",
+      "predicate": "profile.joining_ym >= '2025-07'",
+      "summary": "Regular civil servants newly appointed on or after the 2024/2025 Defined Contribution cut-off are governed by a contributory pension fund rather than the legacy Defined Benefit (7/300) pension and 35% commutation formula.",
+      "recommended_action": "Confirm your appointment notification to verify whether you fall under the legacy Defined Benefit pension scheme or the Sindh Defined Contribution Pension Rules 2025.",
+      "keywords": ["defined contribution", "2025", "new entrant", "pension reform", "contributory"]
+    },
+    {
+      "id": "SINDH-PEN-BPS20-01",
+      "category": "pension",
+      "title": "BPS-20 Senior Post & Special Additional Pension (Orderly Allowance)",
+      "authority": "Civil Service Regulations Art. 486 & Sindh Finance Dept BPS-20 Pension Circulars",
+      "severity": "info",
+      "predicate": "pay_projection.final_bps >= 20",
+      "summary": "Retiring in BPS-20 unlocks two pension-relevant benefits: Senior Post Allowance (pensionable, boosts commutation & leave encashment) and Special Additional Pension in lieu of Orderly Allowance (Rs. 14,000/mo added to monthly net pension).",
+      "recommended_action": "Verify the exact Senior Post Allowance and Orderly Allowance rates on your BPS-20 pay slip under Profile Inputs.",
+      "keywords": ["bps-20", "senior post allowance", "orderly allowance", "special additional pension"]
+    },
+    {
+      "id": "SINDH-ALLW-DIS-01",
+      "category": "pension",
+      "title": "Non-Pensionable Active Allowances (Disability, HRA, Conveyance, PhD)",
+      "authority": "Civil Service Regulations Art. 486 (Pensionable Emoluments Definition)",
+      "severity": "info",
+      "predicate": "always_reference",
+      "summary": "Special Conveyance Allowance to Disabled/Blind employees, House Rent Allowance, Conveyance Allowance, PhD/M.Phil Allowance, and unmerged Ad-hoc Relief Allowances are active-service allowances and are excluded from pensionable emoluments.",
+      "recommended_action": "Only Basic Pay, Senior Post Allowance (BPS-20+), Personal Pay, and formally merged RBPS increments enter the pension and commutation formula.",
+      "keywords": ["disability", "blind", "conveyance", "phd", "house rent", "non-pensionable", "allowances"]
+    },
+    {
+      "id": "SINDH-GI-001",
+      "category": "grants",
+      "title": "Sindh Group Insurance Policy Status (Risk-Only vs. Retirement Refund)",
+      "authority": "Sindh Civil Servants Welfare Fund Ordinance, 1979 & Sindh High Court Rulings",
+      "severity": "info",
+      "predicate": "profile.assumptions.include_group_insurance_refund == false",
+      "summary": "Unlike KP and Balochistan, Sindh Group Insurance (via State Life) is currently a term risk-only policy covering death in service or within 5 years post-retirement, not a lump-sum maturity payout on superannuation.",
+      "recommended_action": "Keep Group Insurance toggled off for conservative planning, or toggle it on in Overview to model a KP/Balochistan-style payout if Sindh amends the Ordinance before your retirement.",
+      "keywords": ["group insurance", "state life", "refund", "high court", "welfare fund"]
+    },
+    {
+      "id": "SINDH-RBPS-ARA-01",
+      "category": "pay_fixation",
+      "title": "Partial Ad-hoc Relief Allowance (ARA) Mergers in Pay Scale Revisions",
+      "authority": "Sindh Finance Dept RBPS-2022 & RBPS-2026 (FD(SR-I)08(01)/2026-27) Notifications",
+      "severity": "info",
+      "predicate": "profile.ara_2023_frozen > 0 or profile.ara_2024_frozen > 0",
+      "summary": "RBPS-2026 merged only ARA-2022 and ARA-2025 (+20.2% Basic Pay), leaving ARA-2023 (30%) and ARA-2024 (22%) frozen on RBPS-2022 pay. Historically, large ARAs stay outside BPS for 4–8 years before being absorbed in the next RBPS cycle (2030/2031).",
+      "recommended_action": "Use the Next Pay Scale Merger (RBPS) year selector in Overview to test merging ARA-2023, ARA-2024, and ARA-2026 for post-2030 retirements.",
+      "keywords": ["ara", "adhoc", "merger", "rbps", "2023", "2024", "2026", "pay scale revision"]
+    }
+  ]
+}

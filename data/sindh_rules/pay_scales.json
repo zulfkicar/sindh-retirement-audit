@@ -1,0 +1,30 @@
+{
+  "metadata": {
+    "title": "Government of Sindh Revised Basic Pay Scales (BPS-16 to BPS-20)",
+    "active_chart": "RBPS-2026",
+    "annual_increment_month": 12,
+    "notes": "RBPS-2026 took effect 1 July 2026 on a point-to-point basis, merging Adhoc Relief Allowances 2022 & 2025. Annual increment accrues on 1 December each year."
+  },
+  "charts": {
+    "RBPS-2022": {
+      "effective_from": "2022-07-01",
+      "scales": {
+        "16": { "initial": 28070, "increment": 2260, "max": 95870, "stages": 30 },
+        "17": { "initial": 45070, "increment": 3420, "max": 113470, "stages": 20 },
+        "18": { "initial": 56880, "increment": 4260, "max": 142080, "stages": 20 },
+        "19": { "initial": 87840, "increment": 4530, "max": 178440, "stages": 20 },
+        "20": { "initial": 102470, "increment": 6690, "max": 196130, "stages": 14 }
+      }
+    },
+    "RBPS-2026": {
+      "effective_from": "2026-07-01",
+      "scales": {
+        "16": { "initial": 33720, "increment": 2720, "max": 115320, "stages": 30 },
+        "17": { "initial": 54140, "increment": 4110, "max": 136340, "stages": 20 },
+        "18": { "initial": 68330, "increment": 5120, "max": 170730, "stages": 20 },
+        "19": { "initial": 105510, "increment": 5450, "max": 214510, "stages": 20 },
+        "20": { "initial": 123090, "increment": 8040, "max": 235650, "stages": 14 }
+      }
+    }
+  }
+}

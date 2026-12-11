@@ -1,0 +1,64 @@
+{
+  "metadata": {
+    "title": "Government of Sindh GP Fund Monthly Subscription Slabs (BPS-16 to BPS-20)",
+    "notes": "Ordered chronologically by effective_from (YYYY-MM). Each revision applies from its effective month until the next revision. Users can override any period with exact pay-slip deductions for 100% AG Sindh audit accuracy.",
+    "latest_notification": "Sindh Finance Department Notification dated 21 Oct 2026 (8% flat tier on RBPS-2026 mean basic pay)"
+  },
+  "revisions": [
+    {
+      "effective_from": "1994-06",
+      "label": "BPS-1994 GP Fund Slabs (approx. 8% mean)",
+      "monthly_by_bps": { "16": 340, "17": 430, "18": 560, "19": 730, "20": 860 }
+    },
+    {
+      "effective_from": "2001-12",
+      "label": "BPS-2001 GP Fund Slabs",
+      "monthly_by_bps": { "16": 580, "17": 735, "18": 965, "19": 1320, "20": 1560 }
+    },
+    {
+      "effective_from": "2005-07",
+      "label": "BPS-2005 GP Fund Slabs",
+      "monthly_by_bps": { "16": 730, "17": 930, "18": 1220, "19": 1680, "20": 1980 }
+    },
+    {
+      "effective_from": "2007-07",
+      "label": "BPS-2007 GP Fund Slabs",
+      "monthly_by_bps": { "16": 840, "17": 1070, "18": 1400, "19": 1930, "20": 2275 }
+    },
+    {
+      "effective_from": "2008-07",
+      "label": "BPS-2008 GP Fund Slabs",
+      "monthly_by_bps": { "16": 1000, "17": 1280, "18": 1680, "19": 2310, "20": 2730 }
+    },
+    {
+      "effective_from": "2011-07",
+      "label": "BPS-2011 GP Fund Slabs (w.e.f. Jul 2011)",
+      "monthly_by_bps": { "16": 1750, "17": 2240, "18": 2800, "19": 3760, "20": 4210 }
+    },
+    {
+      "effective_from": "2015-07",
+      "label": "BPS-2015 GP Fund Slabs (w.e.f. Jul 2015)",
+      "monthly_by_bps": { "16": 2268, "17": 2898, "18": 3635, "19": 4872, "20": 5460 }
+    },
+    {
+      "effective_from": "2016-08",
+      "label": "BPS-2016 GP Fund Slabs (w.e.f. Aug 2016)",
+      "monthly_by_bps": { "16": 2495, "17": 3188, "18": 3999, "19": 5359, "20": 6006 }
+    },
+    {
+      "effective_from": "2017-07",
+      "label": "BPS-2017 GP Fund Slabs (w.e.f. Jul 2017)",
+      "monthly_by_bps": { "16": 3340, "17": 4270, "18": 5360, "19": 7180, "20": 8050 }
+    },
+    {
+      "effective_from": "2022-07",
+      "label": "BPS-2022 GP Fund Slabs (w.e.f. Jul 2022)",
+      "monthly_by_bps": { "16": 5010, "17": 6350, "18": 7960, "19": 10660, "20": 11950 }
+    },
+    {
+      "effective_from": "2026-10",
+      "label": "Sindh RBPS-2026 GP Fund Slabs (Notified 21 Oct 2026)",
+      "monthly_by_bps": { "16": 5962, "17": 7619, "18": 9562, "19": 12801, "20": 14350 }
+    }
+  ]
+}
