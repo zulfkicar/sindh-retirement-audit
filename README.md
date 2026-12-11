@@ -3,9 +3,8 @@
 [![CI](https://github.com/zulfkicar/sindh-retirement-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/zulfkicar/sindh-retirement-audit/actions/workflows/ci.yml)
 [![Deploy Static Pyodide App to GitHub Pages](https://github.com/zulfkicar/sindh-retirement-audit/actions/workflows/pages.yml/badge.svg)](https://github.com/zulfkicar/sindh-retirement-audit/actions/workflows/pages.yml)
 
-**Live Demos (Anonymized Demo Profiles, Zero Server PII):**
-* **Static Browser-Only Demo (Pyodide WebAssembly — Zero Cold Start):** https://zulfkicar.github.io/sindh-retirement-audit/
-* **Full-Stack Docker Demo (FastAPI on Render):** https://sindh-retirement-audit.onrender.com/
+**Live Demo (100% Static Browser-Only via Pyodide WebAssembly — Zero Server PII, Zero Cold Start):**
+* https://zulfkicar.github.io/sindh-retirement-audit/
 
 > A **neuro-symbolic financial audit, legal rule reasoning, and stochastic retirement planning platform** built for civil servants across **all five Pakistani government jurisdictions** (**Federal / AGPR**, **Sindh**, **Punjab**, **Khyber Pakhtunkhwa**, and **Balochistan**, grades **BPS-1 to BPS-22**).
 
