@@ -64,10 +64,11 @@ _MONTH_MAP: dict[str, int] = {
 # Stop capture at end-of-line or >=2 horizontal spaces followed by another SAP column label.
 _COL_STOP = (
     r"(?=[ \t]{2,}(?:"
-    r"[A-Za-z][A-Za-z0-9 .()/&'-]{1,35}[ \t]*:"
+    r"[A-Za-z][A-Za-z0-9.()/&'-]*(?:[ \t][A-Za-z0-9.()/&'-]+){0,4}[ \t]*:"
     r"|(?:Pers(?:onnel)?|P\.?[ \t]*No|Emp(?:loyee)?|D\.?D\.?O|GPF|G\.?P\.?F|"
-    r"Date[ \t]*of|D\.?O\.?B|DOB|Entry[ \t]*into|Pay[ \t]*Scale|BPS|B\.?P\.?S|"
-    r"Basic[ \t]*Pay|Running[ \t]*Basic|Adhoc|Ad-?hoc|ARA|Gross|Net|Total|"
+    r"Date[ \t]+of|D\.?O\.?B|DOB|Entry[ \t]+into|Pay[ \t]+Scale|Pay[ \t]+Period|"
+    r"Salary[ \t]+Month|BPS|B\.?P\.?S|Basic[ \t]+Pay|Running[ \t]+Basic|"
+    r"Adhoc|Ad-?hoc|ARA|Gross|Net|Total|"
     r"CNIC|Father|Designation|Department|Account|Bank|IBAN|Scale)\b"
     r")|[ \t]*(?:\n|$))"
 )

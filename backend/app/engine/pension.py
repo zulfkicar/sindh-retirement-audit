@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
@@ -201,7 +202,8 @@ def compute_age_at_retirement(dob_iso: str, retirement_ym: str) -> tuple[int, in
     dob = date.fromisoformat(dob_iso)
     ret_y, ret_m = parse_ym(retirement_ym)
     age = ret_y - dob.year
-    if (ret_m, 28) < (dob.month, dob.day):
+    last_day = calendar.monthrange(ret_y, ret_m)[1]
+    if (ret_m, last_day) < (dob.month, dob.day):
         age -= 1
     completed_age = max(40, min(60, age))
     # Superannuation on 60th birthday uses Age Next Birthday = 60

@@ -82,13 +82,21 @@ def simulate(req: SimulationRequest) -> dict:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+def _safe_filename_id(profile_id: str) -> str:
+    cleaned = "".join(
+        c if (c.isascii() and (c.isalnum() or c in "-_")) else "_"
+        for c in profile_id
+    )
+    return cleaned or "profile"
+
+
 @app.post("/api/export/excel")
 def export_excel(profile: EmployeeProfile) -> Response:
     try:
         rules = load_all_rules()
         result = evaluate_with_scenarios(profile, rules)
         xlsx_bytes = build_audit_workbook(result)
-        safe_id = "".join(c if c.isalnum() or c in "-_" else "_" for c in profile.id)
+        safe_id = _safe_filename_id(profile.id)
         return Response(
             content=xlsx_bytes,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -105,7 +113,7 @@ def export_reconciliation_letter(profile: EmployeeProfile) -> Response:
     try:
         rules = load_all_rules()
         html_str = generate_reconciliation_letter_html(profile, rules)
-        safe_id = "".join(c if c.isalnum() or c in "-_" else "_" for c in profile.id)
+        safe_id = _safe_filename_id(profile.id)
         return Response(
             content=html_str,
             media_type="text/html; charset=utf-8",

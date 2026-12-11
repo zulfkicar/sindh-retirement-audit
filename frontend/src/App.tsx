@@ -131,6 +131,17 @@ function normalizeImportedProfile(
         ? raw.department.trim()
         : "College Education Department, Govt of Sindh",
     department_type: deptType,
+    personnel_number:
+      typeof raw.personnel_number === "string" ? raw.personnel_number : "",
+    gpf_account_no:
+      typeof raw.gpf_account_no === "string" ? raw.gpf_account_no : "",
+    gpf_section:
+      typeof raw.gpf_section === "string" ? raw.gpf_section : "",
+    ddo_code: typeof raw.ddo_code === "string" ? raw.ddo_code : "",
+    ddo_designation:
+      typeof raw.ddo_designation === "string" && raw.ddo_designation.trim()
+        ? raw.ddo_designation
+        : "Drawing & Disbursing Officer (DDO)",
     date_of_birth: raw.date_of_birth,
     joining_ym: raw.joining_ym,
     contract_joining_ym:

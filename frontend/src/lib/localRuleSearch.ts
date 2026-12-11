@@ -373,7 +373,10 @@ export function answerAdvisorQuestion(params: {
 
   // 1. GP Fund Missing Credits & Compounding Multiplier
   if (isGpCompoundingTopic) {
-    const ratePct = profile.assumptions.future_gp_profit_rate || 11.5;
+    const isInterestFree = Boolean(profile.interest_free_gp_fund);
+    const ratePct = isInterestFree
+      ? 0
+      : (profile.assumptions.future_gp_profit_rate ?? 11.5);
     const rateDecimal = ratePct / 100;
 
     const flaggedRows = gp.audit_findings.filter(
@@ -405,18 +408,30 @@ export function answerAdvisorQuestion(params: {
     const multiplier = Math.pow(1 + rateDecimal, years);
     const compounded10k = Math.round(10_000 * multiplier);
 
-    headline = `Every Rs. 10,000 missing GP Fund credit from ${anchorLabel} compounds to ${formatPKR(
-      compounded10k
-    )} (${multiplier.toFixed(2)}×) by ${formatMonthLabel(result.retirement_ym)}.`;
+    headline = isInterestFree
+      ? `This profile uses an interest-free GP Fund (0% markup, 1.00× multiplier), so a Rs. 10,000 missing credit from ${anchorLabel} stays ${formatPKR(
+          compounded10k
+        )} at ${formatMonthLabel(result.retirement_ym)}.`
+      : `Every Rs. 10,000 missing GP Fund credit from ${anchorLabel} compounds to ${formatPKR(
+          compounded10k
+        )} (${multiplier.toFixed(2)}×) by ${formatMonthLabel(result.retirement_ym)}.`;
 
     paragraphs.push(
-      `At the active assumed profit rate of ${ratePct.toFixed(2)}% p.a. over ${years.toFixed(
-        1
-      )} years to superannuation (${formatMonthLabel(
-        result.retirement_ym
-      )}), the compounding multiplier is (1 + ${rateDecimal.toFixed(
-        4
-      )})^${years.toFixed(1)} = ${multiplier.toFixed(2)}× under SINDH-GPF-MULT-01.`
+      isInterestFree
+        ? `Because Interest-Free GP Fund mode is active (0.00% p.a. markup), the multiplier from ${anchorLabel} to superannuation (${formatMonthLabel(
+            result.retirement_ym
+          )}, ${years.toFixed(
+            1
+          )} years) is (1 + 0.0000)^${years.toFixed(
+            1
+          )} = 1.00× under SINDH-GPF-MULT-01. Missing credits do not lose compound interest, but recovering any principal discrepancy still increases final cash 1-for-1.`
+        : `At the active assumed profit rate of ${ratePct.toFixed(2)}% p.a. over ${years.toFixed(
+            1
+          )} years to superannuation (${formatMonthLabel(
+            result.retirement_ym
+          )}), the compounding multiplier is (1 + ${rateDecimal.toFixed(
+            4
+          )})^${years.toFixed(1)} = ${multiplier.toFixed(2)}× under SINDH-GPF-MULT-01.`
     );
 
     if (gp.latest_ag_audit_variance !== null && gp.latest_ag_audit_variance > 0) {
@@ -426,7 +441,7 @@ export function answerAdvisorQuestion(params: {
           gp.latest_ag_audit_variance
         )} (reconstructed GP Fund closing balance vs. AG Sindh reported balance). Leaving that unreconciled risks ~${formatPKR(
           estTerminalImpact
-        )} in terminal cash erosion if compounded at ${ratePct.toFixed(2)}% (SINDH-GPF-AUDIT-01).`
+        )} in terminal cash erosion at ${ratePct.toFixed(2)}% p.a. (SINDH-GPF-AUDIT-01).`
       );
     } else {
       paragraphs.push(
@@ -444,7 +459,9 @@ export function answerAdvisorQuestion(params: {
       {
         label: "Rs. 10k Missing Credit Cost",
         value: formatPKR(compounded10k),
-        sub: `${multiplier.toFixed(2)}× over ${years.toFixed(1)} yrs @ ${ratePct.toFixed(1)}%`,
+        sub: isInterestFree
+          ? `1.00× over ${years.toFixed(1)} yrs (Interest-free 0% markup)`
+          : `${multiplier.toFixed(2)}× over ${years.toFixed(1)} yrs @ ${ratePct.toFixed(1)}%`,
       },
       {
         label: "Projected GP Fund Balance",

@@ -218,8 +218,8 @@ def test_bps20_allowances_and_annual_adhoc_growth():
     profile = EmployeeProfile(
         id="test-bps20-adhoc",
         name="BPS-20 Promotee",
-        date_of_birth="1972-10-21",
-        joining_ym="1997-03",
+        date_of_birth="1974-04-15",
+        joining_ym="2001-09",
         retirement_ym="2028-10",
         current_bps=19,
         current_basic_pay=200000,
@@ -245,8 +245,8 @@ def test_exact_ara_based_rbps_merger():
     profile = EmployeeProfile(
         id="test-ara-merger",
         name="ARA Merger Test",
-        date_of_birth="1972-10-21",
-        joining_ym="1997-03",
+        date_of_birth="1974-04-15",
+        joining_ym="2001-09",
         retirement_ym="2030-08",
         current_bps=19,
         current_basic_pay=214510,
