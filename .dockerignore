@@ -1,0 +1,10 @@
+.git
+.gitignore
+backend/.venv
+backend/**/__pycache__
+backend/.pytest_cache
+frontend/node_modules
+frontend/dist
+data/local_profiles.json
+*.log
+.env
