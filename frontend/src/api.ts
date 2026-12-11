@@ -4,6 +4,7 @@ import type {
   ParsedSlipResponse,
   SimulationConfig,
   SimulationResult,
+  SymbolicKbResponse,
 } from "./types";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "";
@@ -17,6 +18,12 @@ export async function fetchPresets(): Promise<EmployeeProfile[]> {
 export async function fetchRules(): Promise<Record<string, any>> {
   const res = await fetch(`${API_BASE}/api/rules`);
   if (!res.ok) throw new Error(`Failed to fetch rules (${res.status})`);
+  return res.json();
+}
+
+export async function fetchSymbolicKb(): Promise<SymbolicKbResponse> {
+  const res = await fetch(`${API_BASE}/api/kb`);
+  if (!res.ok) throw new Error(`Failed to fetch symbolic knowledge base (${res.status})`);
   return res.json();
 }
 

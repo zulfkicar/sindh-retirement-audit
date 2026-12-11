@@ -123,6 +123,182 @@
       "summary": "RBPS-2026 merged only ARA-2022 and ARA-2025 (+20.2% Basic Pay), leaving ARA-2023 (30%) and ARA-2024 (22%) frozen on RBPS-2022 pay. Historically, large ARAs stay outside BPS for 4–8 years before being absorbed in the next RBPS cycle (2030/2031).",
       "recommended_action": "Use the Next Pay Scale Merger (RBPS) year selector in Overview to test merging ARA-2023, ARA-2024, and ARA-2026 for post-2030 retirements.",
       "keywords": ["ara", "adhoc", "merger", "rbps", "2023", "2024", "2026", "pay scale revision"]
+    },
+    {
+      "id": "SINDH-SVC-REG-01",
+      "category": "service",
+      "title": "Contract / Ad-hoc Service Exclusion vs. Regularization Counting",
+      "authority": "West Pakistan Civil Services Pension Rules (Sindh) — Rule 2.1 & Sindh Regularization Acts",
+      "severity": "warning",
+      "predicate": "(profile.contract_joining_ym and profile.contract_joining_ym < profile.joining_ym) or any(contract/ad-hoc in bps_history)",
+      "summary": "Service rendered on contract, fixed-pay, or ad-hoc basis prior to regular appointment is excluded from GP Fund subscription, Earned Leave accrual, and pensionable qualifying service unless explicitly regularized and counted under a Sindh Finance Department notification.",
+      "recommended_action": "Obtain a certified copy of your Regularization Notification and Service Book verification from your Administrative Department; if prior contract/ad-hoc service was ordered to count toward pension, record the effective date accordingly.",
+      "keywords": ["contract", "ad-hoc", "adhoc", "regularization", "qualifying service", "service book"]
+    },
+    {
+      "id": "SINDH-PEN-REST-01",
+      "category": "pension",
+      "title": "Commuted Pension Restoration After Years-Purchase Period",
+      "authority": "Civil Services Pension Rules (Sindh) & Finance Dept Commutation Restoration Orders",
+      "severity": "info",
+      "predicate": "profile.assumptions.commutation_percentage > 0",
+      "summary": "The commuted portion (up to 35%) of gross monthly pension is restored in full once the pensioner outlives the rounded commutation years-purchase factor (e.g., 12 years for age 60 superannuation), raising monthly base pension back to 100% of gross pension.",
+      "recommended_action": "Mark your commutation restoration date in your personal financial calendar and submit a simple restoration application to your Bank / AG Sindh Pension Cell upon completing the commutation factor years.",
+      "keywords": ["restoration", "commutation", "12 years", "commuted portion", "gross pension", "age 72"]
+    },
+    {
+      "id": "SINDH-PEN-FAM-01",
+      "category": "pension",
+      "title": "75% Surviving-Spouse Family Pension Entitlement",
+      "authority": "Sindh Civil Services Family Pension Rules & Finance Dept 75% Family Pension Notification",
+      "severity": "info",
+      "predicate": "profile.joining_ym < '2025-07'",
+      "summary": "Under legacy Sindh Defined Benefit pension rules, in the event of a pensioner's demise, the eligible surviving spouse (or minor/unmarried eligible children) is entitled to 75% of the admissible monthly pension plus applicable pension increases and medical allowance.",
+      "recommended_action": "Ensure your spouse's CNIC, Nikahnama, and Family Registration Certificate (FRC) are updated in your Pension Papers (CSR Form 25 / Nomination) prior to retirement to prevent family pension delays.",
+      "keywords": ["family pension", "75%", "spouse", "widow", "nomination", "survivor", "frc"]
+    },
+    {
+      "id": "SINDH-TAX-01",
+      "category": "tax",
+      "title": "Income Tax Exemption on Retirement Commutation, GPF & Leave Encashment",
+      "authority": "Income Tax Ordinance, 2001 — Second Schedule, Part I (Clauses 8, 12, 13, 19 & 22)",
+      "severity": "info",
+      "predicate": "summary.net_cash_at_retirement > 0",
+      "summary": "For Government of Sindh civil servants, statutory retirement payouts — Pension Commutation lump sum, final GP Fund withdrawal (principal + markup), Leave Encashment in lieu of LPR, and Benevolent Fund Farewell Grant — are exempt from income tax under the Second Schedule of ITO 2001.",
+      "recommended_action": "Retain your AG Sindh Pension Payment Order (PPO) and GPF Final Payment Authority as documentary proof of tax-exempt status when filing your FBR IRIS annual wealth statement.",
+      "keywords": ["tax", "income tax", "ito 2001", "exempt", "fbr", "iris", "commutation", "leave encashment"]
+    },
+    {
+      "id": "SINDH-GPF-MULT-01",
+      "category": "gp_fund",
+      "title": "Long-Horizon Compounding Multiplier on GP Fund Credits & Missing Balances",
+      "authority": "Sindh GP Fund Rules (Annual Compounding Formula: Sum of Monthly Balances * Rate / 1200)",
+      "severity": "opportunity",
+      "predicate": "gp_fund.latest_ag_audit_variance > 0 or gp_fund.total_months >= 60",
+      "summary": "Because GP Fund profit compounds annually at notified rates (historically 10%–15%), any missing subscription, unposted recovery, or uncredited markup early in service grows exponentially by superannuation.",
+      "recommended_action": "Prioritize reconciling earliest fiscal years first using the GP Fund Audit & AG Sindh Discrepancy Reconciliation Packet so backdated compound markup is credited before final settlement.",
+      "keywords": ["compounding", "multiplier", "missing credit", "gp fund", "markup", "interest", "variance"]
+    },
+    {
+      "id": "SINDH-LEAVE-OPT-01",
+      "category": "leave",
+      "title": "15-Month Pre-Retirement Written LPR Encashment Option Deadline",
+      "authority": "Sindh Civil Servants Leave Rules, 1986 — Rule 20 (Encashment of LPR Option Window)",
+      "severity": "action_required",
+      "predicate": "0 <= months_to_retirement <= 18 and leave.eligible_days_capped_365 > 0",
+      "summary": "To encash up to 365 days of unavailed Earned Leave in lieu of Leave Preparatory to Retirement (LPR), a Sindh civil servant must submit a written option to the Competent Authority at least 15 months prior to superannuation (3 months before the final 12-month LPR period begins).",
+      "recommended_action": "Submit your written LPR Encashment Option through your DDO well before the 15-month pre-retirement cutoff and retain a diarized acknowledgement in your personal file.",
+      "keywords": ["lpr", "15 months", "option", "deadline", "encashment", "365", "written option"]
+    },
+    {
+      "id": "SINDH-GPF-FORM-01",
+      "category": "gp_fund",
+      "title": "GP Fund Final Payment Application (14th Schedule & DDO Clearance)",
+      "authority": "Sindh General Provident Fund Rules — 14th Schedule (Final Withdrawal Procedure)",
+      "severity": "info",
+      "predicate": "always_reference",
+      "summary": "Final GP Fund settlement requires submitting the prescribed 14th Schedule application form along with attested last pay certificate, non-drawal certificate, and updated GPF broadsheet through the DDO to AG Sindh 4–6 months ahead of superannuation.",
+      "recommended_action": "Start preparing the 14th Schedule GP Fund final payment case 6 months prior to retirement alongside your pension papers.",
+      "keywords": ["14th schedule", "final payment", "gp fund", "ddo", "clearance", "withdrawal"]
+    },
+    {
+      "id": "SINDH-GPF-INTF-01",
+      "category": "gp_fund",
+      "title": "Interest-Free GP Fund Election Trade-Off",
+      "authority": "Sindh General Provident Fund Rules (Option for Non-Interest Bearing GPF Account)",
+      "severity": "info",
+      "predicate": "profile.interest_free_gp_fund == true",
+      "summary": "Opting for an interest-free GP Fund account credits zero annual profit/markup, meaning the final payout equals only cumulative personal subscriptions plus recoveries minus advances, forfeiting compound markup that typically represents 50%–70% of a full-career balance.",
+      "recommended_action": "Verify your AG Sindh salary slip ('GPF Interest: Yes/No') to ensure your account reflects your intended election.",
+      "keywords": ["interest-free", "markup", "profit", "gp fund", "election", "zero interest"]
+    },
+    {
+      "id": "SINDH-LEAVE-LHP-01",
+      "category": "leave",
+      "title": "Leave on Half Pay (LHP) Conversion to LFP at 2:1 Ratio",
+      "authority": "Sindh Civil Servants Leave Rules, 1986 — Rule 6 & Rule 14 (Conversion of LHP)",
+      "severity": "info",
+      "predicate": "any_lhp_taken_in_leave_periods",
+      "summary": "Under Sindh Leave Rules, Leave on Half Pay (LHP) may be commuted to Leave on Full Pay (LFP) on medical grounds by debiting 0.5 days of LHP (or 2 days LHP = 1 day LFP) from the employee's Earned Leave account, subject to leave balance availability.",
+      "recommended_action": "Audit Service Book leave debit entries to confirm LHP days were debited at 0.5x rather than 1.0x against your LFP balance.",
+      "keywords": ["lhp", "half pay", "lfp", "conversion", "2:1", "leave debit", "service book"]
+    },
+    {
+      "id": "SINDH-LEAVE-EOL-01",
+      "category": "leave",
+      "title": "Extraordinary Leave (EOL) Without Pay — Pension & Leave Impact",
+      "authority": "Sindh Civil Servants Leave Rules, 1986 — Rule 9 & CSR Art. 407",
+      "severity": "warning",
+      "predicate": "leave.total_eol_months > 0",
+      "summary": "Extraordinary Leave (EOL) without pay neither earns Earned Leave nor counts toward pensionable qualifying service (except specific medical/study exceptions sanctioned by the Finance Department), reducing both leave balance and qualifying service years.",
+      "recommended_action": "Ensure any sanctioned study leave or medical leave on pay is correctly distinguished from EOL in your Service Book so qualifying service is not undercounted.",
+      "keywords": ["eol", "extraordinary leave", "without pay", "qualifying service", "pension", "leave"]
+    },
+    {
+      "id": "SINDH-REC-HBA-01",
+      "category": "grants",
+      "title": "Recovery of Outstanding HBA, Car & Motorcycle Advances at Retirement",
+      "authority": "Sindh General Financial Rules & AG Sindh No-Demand Certificate Procedure",
+      "severity": "warning",
+      "predicate": "profile.assumptions.pending_recoveries_hba_car > 0",
+      "summary": "Any unpaid principal and accrued markup on House Building Advance (HBA), Motor Car, or Motorcycle Advances at the date of retirement are compulsorily deducted from the commutation lump sum or final dues before issuing the No-Demand Certificate (NDC).",
+      "recommended_action": "Obtain an updated Loan & Advance Balance Statement from AG Sindh Loans Section 6 months before retirement to verify zero duplicate interest charges.",
+      "keywords": ["hba", "house building", "car advance", "recovery", "no demand certificate", "ndc", "deduction"]
+    },
+    {
+      "id": "SINDH-PEN-ROUND-01",
+      "category": "pension",
+      "title": "Qualifying Service 6-Month Rounding Rule (Art. 486 / CSR)",
+      "authority": "Civil Service Regulations (CSR) Art. 406 / West Pakistan Pension Rules (Sindh)",
+      "severity": "info",
+      "predicate": "qualifying_service_months_remainder >= 6",
+      "summary": "For pension calculation, a fraction of a year equal to 6 months or more (180+ days) is rounded up to the next completed year of qualifying service, up to the statutory cap of 30 years.",
+      "recommended_action": "When considering voluntary retirement, verify exact joining and relieving dates to ensure you do not retire just short of a 6-month rounding threshold.",
+      "keywords": ["rounding", "6 months", "qualifying service", "30 years", "7/300", "csr"]
+    },
+    {
+      "id": "SINDH-PEN-AVG36-01",
+      "category": "pension",
+      "title": "36-Month Average Basic Pay vs. Last Drawn Basic Pay Basis",
+      "authority": "Sindh Finance Department Pension Reforms & CSR Art. 486 Pay Emoluments",
+      "severity": "info",
+      "predicate": "profile.assumptions.use_36_month_average_pay == true",
+      "summary": "Legacy Sindh pension rules compute pension on Last Drawn Basic Pay (provided the post was held substantively/regularly or 12+ months in the grade), whereas federal/reformed proposals use the 36-month average basic pay, which lowers pension if an officer received a late promotion or RBPS merger.",
+      "recommended_action": "Compare both 'Last Drawn Basic Pay' and '36-Month Average Pay' toggles in Profile Settings to quantify potential policy sensitivity before retirement.",
+      "keywords": ["36-month average", "last drawn pay", "emoluments", "pension reform", "average pay"]
+    },
+    {
+      "id": "SINDH-BEN-STIP-01",
+      "category": "grants",
+      "title": "Sindh Benevolent Fund Farewell Grant & Monthly Educational/Marriage Stipends",
+      "authority": "Sindh Civil Servants Benevolent Fund Ordinance, 1960 & Rules",
+      "severity": "info",
+      "predicate": "pension_and_grants.benevolent_farewell_grant > 0",
+      "summary": "Upon superannuation, Sindh civil servants are eligible for the Benevolent Fund Farewell Grant (equivalent to one month's last drawn Basic Pay) in addition to periodic educational scholarships and marriage grants for eligible children under Sindh Benevolent Fund Board schedules.",
+      "recommended_action": "File the Benevolent Fund Farewell Grant application through your DDO immediately upon notification of retirement along with your PPO and last pay slip.",
+      "keywords": ["benevolent fund", "farewell grant", "1 month basic pay", "stipend", "scholarship", "grant"]
+    },
+    {
+      "id": "SINDH-PEN-MED-01",
+      "category": "pension",
+      "title": "Pension Medical Allowance Tier Split (25% BPS-1–15 vs. 20% BPS-16–22)",
+      "authority": "Sindh Finance Department Pension Medical Allowance Notifications (FD(SR-III))",
+      "severity": "info",
+      "predicate": "always_reference",
+      "summary": "In Sindh, monthly Pension Medical Allowance is calculated as 25% of Net Monthly Pension Base for employees retiring in BPS-1 through BPS-15, and 20% of Net Monthly Pension Base for officers retiring in BPS-16 through BPS-22.",
+      "recommended_action": "Verify the Medical Allowance percentage line on your initial Pension Payment Order (PPO) against your final retiring BPS.",
+      "keywords": ["medical allowance", "25%", "20%", "bps-15", "bps-16", "ppo", "net pension"]
+    },
+    {
+      "id": "SINDH-PEN-REEMP-01",
+      "category": "pension",
+      "title": "Re-Employment After Superannuation & Dual Pension Bar",
+      "authority": "West Pakistan Civil Services Pension Rules (Sindh) & CSR Art. 510–526",
+      "severity": "info",
+      "predicate": "always_reference",
+      "summary": "A retired civil servant re-employed in a government or autonomous Sindh post after superannuation cannot draw a second civil service pension for the re-employed period, and salary fixation during re-employment is subject to pension-deduction rules unless exempted by contract terms.",
+      "recommended_action": "If considering post-retirement contract/advisor engagement, verify whether pay is fixed on a 'minus pension' basis or consolidated market package.",
+      "keywords": ["re-employment", "dual pension", "superannuation", "minus pension", "contract", "csr 526"]
     }
   ]
 }

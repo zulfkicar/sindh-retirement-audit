@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
+  Bot,
   CalendarDays,
   ClipboardCheck,
   Download,
@@ -34,6 +35,7 @@ import {
   DEFAULT_PROJECTION_ASSUMPTIONS,
   ProfileWizardModal,
 } from "./components/ProfileWizardModal";
+import { AdvisorDrawer } from "./components/AdvisorDrawer";
 
 const STORAGE_KEY = "sindh_retirement_audit_profiles_v1";
 const YM_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -131,6 +133,10 @@ function normalizeImportedProfile(
     department_type: deptType,
     date_of_birth: raw.date_of_birth,
     joining_ym: raw.joining_ym,
+    contract_joining_ym:
+      typeof raw.contract_joining_ym === "string" && YM_REGEX.test(raw.contract_joining_ym)
+        ? raw.contract_joining_ym
+        : null,
     retirement_ym: raw.retirement_ym,
     current_bps: rawBps,
     current_basic_pay: raw.current_basic_pay,
@@ -192,9 +198,11 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<boolean>(false);
   const [wizardOpen, setWizardOpen] = useState<boolean>(false);
+  const [advisorOpen, setAdvisorOpen] = useState<boolean>(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeProfile = profiles.find((p) => p.id === activeId) || profiles[0] || null;
+  const advisoryCount = result?.advisories?.length ?? 0;
 
   useEffect(() => {
     async function init() {
@@ -459,6 +467,22 @@ export function App() {
 
             <button
               type="button"
+              onClick={() => setAdvisorOpen(true)}
+              disabled={!activeProfile || !result}
+              title="Open offline BM25 Sindh Rule Advisor"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 text-white px-3 py-2 text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 active:scale-[0.96] transition-transform"
+            >
+              <Bot className="w-3.5 h-3.5" />
+              <span>Rule Advisor</span>
+              {advisoryCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-white/20 text-[10px] font-bold tabular-nums">
+                  {advisoryCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={handleExport}
               disabled={!activeProfile || exporting}
               className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 text-white px-3.5 py-2 text-xs font-medium hover:bg-slate-800 disabled:opacity-50 active:scale-[0.96] transition-transform"
@@ -563,6 +587,14 @@ export function App() {
         existingIds={profiles.map((p) => p.id)}
         onClose={() => setWizardOpen(false)}
         onCreateProfile={handleCreateProfile}
+      />
+
+      <AdvisorDrawer
+        open={advisorOpen}
+        onClose={() => setAdvisorOpen(false)}
+        profile={activeProfile}
+        result={result}
+        fallbackRules={rules?.symbolic_kb?.rules ?? []}
       />
     </div>
   );

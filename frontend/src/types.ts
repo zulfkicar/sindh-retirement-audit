@@ -78,6 +78,7 @@ export interface EmployeeProfile {
   ddo_designation?: string;
   date_of_birth: string;
   joining_ym: string;
+  contract_joining_ym?: string | null;
   retirement_ym: string;
   current_bps: number;
   current_basic_pay: number;
@@ -232,6 +233,7 @@ export interface CalculationResult {
     age_next_birthday: number;
     commutation_factor: number;
     early_retirement_penalty_pct: number;
+    voluntary_retirement_eligible?: boolean;
     senior_post_allowance_included: number;
     pensionable_emoluments: number;
     pay_basis: string;
@@ -265,15 +267,36 @@ export interface CalculationResult {
     baseline: ScenarioEntry;
     optimistic: ScenarioEntry;
   };
-  advisories?: Array<{
-    rule_id: string;
-    category: string;
-    severity: "action_required" | "opportunity" | "warning" | "info";
-    title: string;
-    authority: string;
-    detail: string;
-    recommended_action: string;
-  }>;
+  advisories?: SymbolicAdvisory[];
+}
+
+export interface SymbolicAdvisory {
+  rule_id: string;
+  category: string;
+  severity: "action_required" | "opportunity" | "warning" | "info";
+  title: string;
+  authority: string;
+  detail: string;
+  recommended_action: string;
+}
+
+export interface SymbolicKbRule {
+  id: string;
+  category: string;
+  title: string;
+  authority: string;
+  severity: "action_required" | "opportunity" | "warning" | "info";
+  predicate: string;
+  summary: string;
+  recommended_action: string;
+  keywords: string[];
+}
+
+export interface SymbolicKbResponse {
+  schema_version: string;
+  jurisdiction: string;
+  designed_for: string;
+  rules: SymbolicKbRule[];
 }
 
 export interface SimulationConfig {

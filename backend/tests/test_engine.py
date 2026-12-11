@@ -492,3 +492,109 @@ def test_phase1b_local_profile_loader_and_fallback(monkeypatch, tmp_path):
     resp_valid = client.get("/api/presets")
     assert resp_valid.status_code == 200
     assert [p["id"] for p in resp_valid.json()] == ["synthetic-local-1"]
+
+
+def test_phase2b_symbolic_kb_contains_25_plus_rules():
+    resp = client.get("/api/kb")
+    assert resp.status_code == 200
+    kb = resp.json()
+    rules = kb["rules"]
+    assert len(rules) >= 25
+
+    rule_ids = {r["id"] for r in rules}
+    original_11 = {
+        "SINDH-GPF-AUDIT-01",
+        "SINDH-GPF-CUTOFF-01",
+        "SINDH-PAY-OPT-01",
+        "SINDH-PAY-CEIL-01",
+        "SINDH-LEAVE-VAC-01",
+        "SINDH-PEN-EARLY-01",
+        "SINDH-PEN-DC-2025",
+        "SINDH-PEN-BPS20-01",
+        "SINDH-ALLW-DIS-01",
+        "SINDH-GI-001",
+        "SINDH-RBPS-ARA-01",
+    }
+    new_6 = {
+        "SINDH-SVC-REG-01",
+        "SINDH-PEN-REST-01",
+        "SINDH-PEN-FAM-01",
+        "SINDH-TAX-01",
+        "SINDH-GPF-MULT-01",
+        "SINDH-LEAVE-OPT-01",
+    }
+    assert original_11.issubset(rule_ids)
+    assert new_6.issubset(rule_ids)
+
+
+def test_phase2b_new_symbolic_rules_positive_and_negative_triggers():
+    rules = load_all_rules()
+
+    # Positive baseline triggering all 6 new rules + vacation shortfall
+    pos_profile = EmployeeProfile(
+        id="synthetic-p2b-pos",
+        name="Synthetic Positive Officer",
+        department_type="vacation",
+        date_of_birth="1967-12-01",
+        contract_joining_ym="2005-07",
+        joining_ym="2008-07",
+        retirement_ym="2027-12",
+        current_bps=18,
+        current_basic_pay=129770,
+        current_pay_as_of_ym="2026-12",
+        ag_sindh_slips=[],  # Explicitly test None latest_ag_audit_variance guard
+        assumptions=ProjectionAssumptions(
+            commutation_percentage=35.0,
+            lpr_option="encash",
+        ),
+    )
+    pos_res = evaluate_with_scenarios(pos_profile, rules)
+    pos_ids = {a["rule_id"] for a in pos_res["advisories"]}
+    assert "SINDH-SVC-REG-01" in pos_ids
+    assert "SINDH-PEN-REST-01" in pos_ids
+    assert "SINDH-PEN-FAM-01" in pos_ids
+    assert "SINDH-TAX-01" in pos_ids
+    assert "SINDH-GPF-MULT-01" in pos_ids
+    assert "SINDH-LEAVE-OPT-01" in pos_ids
+    assert "SINDH-LEAVE-VAC-01" in pos_ids
+
+    # Also verify SINDH-SVC-REG-01 triggers via "contract"/"ad-hoc" designation in bps_history
+    adhoc_profile = pos_profile.model_copy(
+        update={
+            "contract_joining_ym": None,
+            "bps_history": [BpsPeriod(effective_from="2008-07", bps=17, designation="Ad-hoc Lecturer")],
+        }
+    )
+    adhoc_ids = {a["rule_id"] for a in evaluate_with_scenarios(adhoc_profile, rules)["advisories"]}
+    assert "SINDH-SVC-REG-01" in adhoc_ids
+
+    # Negative profile: none of the 6 new rules nor SINDH-LEAVE-VAC-01 should trigger
+    neg_profile = EmployeeProfile(
+        id="synthetic-p2b-neg",
+        name="Synthetic Negative Officer",
+        department_type="non_vacation",
+        date_of_birth="1970-06-01",
+        contract_joining_ym=None,
+        joining_ym="2025-07",  # >= 2025-07 -> no SINDH-PEN-FAM-01; 48 months < 60 -> no SINDH-GPF-MULT-01
+        retirement_ym="2029-06",  # 30 months after 2026-12 -> > 18 months -> no SINDH-LEAVE-OPT-01
+        current_bps=17,
+        current_basic_pay=74690,
+        current_pay_as_of_ym="2026-12",
+        ag_sindh_slips=[],
+        assumptions=ProjectionAssumptions(
+            commutation_percentage=0.0,  # -> no SINDH-PEN-REST-01
+            pending_recoveries_hba_car=50_000_000,  # forces net_cash_at_retirement == 0 -> no SINDH-TAX-01
+        ),
+    )
+    neg_res = evaluate_with_scenarios(neg_profile, rules)
+    neg_ids = {a["rule_id"] for a in neg_res["advisories"]}
+    for rule_id in (
+        "SINDH-SVC-REG-01",
+        "SINDH-PEN-REST-01",
+        "SINDH-PEN-FAM-01",
+        "SINDH-TAX-01",
+        "SINDH-GPF-MULT-01",
+        "SINDH-LEAVE-OPT-01",
+        "SINDH-LEAVE-VAC-01",
+    ):
+        assert rule_id not in neg_ids

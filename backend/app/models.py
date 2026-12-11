@@ -143,6 +143,10 @@ class EmployeeProfile(BaseModel):
     department_type: Literal["vacation", "non_vacation"] = Field(default="non_vacation")
     date_of_birth: str = Field(..., description="YYYY-MM-DD")
     joining_ym: str = Field(..., description="YYYY-MM of regular service start")
+    contract_joining_ym: Optional[str] = Field(
+        default=None,
+        description="Optional YYYY-MM of initial contract/ad-hoc appointment prior to regularization",
+    )
     retirement_ym: str = Field(..., description="YYYY-MM of retirement")
     current_bps: int = Field(default=19, ge=1, le=22)
     current_basic_pay: float = Field(..., gt=0, description="Current running basic pay (RBPS-2026)")
@@ -176,6 +180,13 @@ class EmployeeProfile(BaseModel):
     @field_validator("joining_ym", "retirement_ym", "current_pay_as_of_ym")
     @classmethod
     def check_ym(cls, v: str) -> str:
+        return _validate_ym(v)
+
+    @field_validator("contract_joining_ym")
+    @classmethod
+    def check_contract_joining_ym(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or v == "":
+            return None
         return _validate_ym(v)
 
 
