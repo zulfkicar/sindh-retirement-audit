@@ -29,6 +29,7 @@ import { DetailedAuditTab } from "./components/DetailedAuditTab";
 import { GpFundAuditTab } from "./components/GpFundAuditTab";
 import { LeaveAccountTab } from "./components/LeaveAccountTab";
 import { SimulationTab } from "./components/SimulationTab";
+import { HouseholdTab } from "./components/HouseholdTab";
 import { ProfileSettingsTab } from "./components/ProfileSettingsTab";
 import { RulesReferenceTab } from "./components/RulesReferenceTab";
 import {
@@ -197,7 +198,15 @@ function normalizeImportedProfile(
   };
 }
 
-type TabId = "overview" | "detailed-audit" | "gp-audit" | "leave" | "simulate" | "settings" | "rules";
+type TabId =
+  | "overview"
+  | "detailed-audit"
+  | "gp-audit"
+  | "leave"
+  | "simulate"
+  | "household"
+  | "settings"
+  | "rules";
 
 export function App() {
   const [profiles, setProfiles] = useState<EmployeeProfile[]>([]);
@@ -380,6 +389,7 @@ export function App() {
     { id: "gp-audit", label: "GP Fund Audit", icon: <FileSpreadsheet className="w-4 h-4" /> },
     { id: "leave", label: "Leave & LPR", icon: <CalendarDays className="w-4 h-4" /> },
     { id: "simulate", label: "Monte Carlo", icon: <Sparkles className="w-4 h-4" /> },
+    { id: "household", label: "Household & Real PKR", icon: <Users className="w-4 h-4" /> },
     { id: "settings", label: "Profile Inputs", icon: <Settings2 className="w-4 h-4" /> },
     { id: "rules", label: "Sindh Rules", icon: <BookOpen className="w-4 h-4" /> },
   ];
@@ -582,13 +592,25 @@ export function App() {
               />
             )}
             {activeTab === "simulate" && <SimulationTab profile={activeProfile} />}
+            {activeTab === "household" && <HouseholdTab profiles={profiles} />}
             {activeTab === "settings" && (
               <ProfileSettingsTab
                 profile={activeProfile}
                 onUpdateProfile={handleUpdateProfile}
               />
             )}
-            {activeTab === "rules" && <RulesReferenceTab rules={rules} />}
+            {activeTab === "rules" && (
+              <RulesReferenceTab
+                rules={rules}
+                onRulesUpdated={async (updated) => {
+                  setRules(updated);
+                  if (activeProfile) {
+                    const res = await calculateRetirement(activeProfile);
+                    setResult(res);
+                  }
+                }}
+              />
+            )}
           </>
         )}
       </main>
