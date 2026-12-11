@@ -1,6 +1,7 @@
 import type {
   CalculationResult,
   EmployeeProfile,
+  ParsedSlipResponse,
   SimulationConfig,
   SimulationResult,
 } from "./types";
@@ -66,4 +67,20 @@ export async function downloadAuditExcel(profile: EmployeeProfile): Promise<void
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function parseSalarySlip(file: File): Promise<ParsedSlipResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await fetch(`${API_BASE}/api/parse-slip`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    const err = await res
+      .json()
+      .catch(() => ({ detail: `Salary slip parsing failed (${res.status})` }));
+    throw new Error(err.detail || `HTTP ${res.status}`);
+  }
+  return res.json();
 }

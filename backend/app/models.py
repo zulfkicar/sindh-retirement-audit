@@ -147,6 +147,11 @@ class EmployeeProfile(BaseModel):
     current_bps: int = Field(default=19, ge=1, le=22)
     current_basic_pay: float = Field(..., gt=0, description="Current running basic pay (RBPS-2026)")
     current_pay_as_of_ym: str = Field(default="2026-12")
+    personnel_number: str = Field(default="")
+    gpf_account_no: str = Field(default="")
+    gpf_section: str = Field(default="")
+    ddo_code: str = Field(default="")
+    ddo_designation: str = Field(default="Drawing & Disbursing Officer (DDO)")
     additional_pensionable_pay: float = Field(default=0.0, ge=0)
     senior_post_allowance: float = Field(default=0.0, ge=0)
     ara_2023_frozen: float = Field(
@@ -172,3 +177,38 @@ class EmployeeProfile(BaseModel):
     @classmethod
     def check_ym(cls, v: str) -> str:
         return _validate_ym(v)
+
+
+ConfidenceLevel = Literal["extracted", "inferred", "missing"]
+
+
+class ParsedSlipLoan(BaseModel):
+    label: str
+    monthly_deduction: float = 0.0
+    balance: float = 0.0
+
+
+class ParsedSlipResponse(BaseModel):
+    template_detected: str  # e.g. "AG Sindh SAP APPM 4.6.12.9"
+    slip_ym: Optional[str] = None
+    scale_regime: Optional[Literal["RBPS-2022", "RBPS-2026"]] = None
+    name: Optional[str] = None
+    personnel_number: Optional[str] = None
+    ddo_code: Optional[str] = None
+    gpf_account_no: Optional[str] = None
+    gpf_section: Optional[str] = None
+    date_of_birth: Optional[str] = None  # YYYY-MM-DD
+    joining_ym: Optional[str] = None  # YYYY-MM
+    retirement_ym: Optional[str] = None  # YYYY-MM (DOB + 60y)
+    bps: Optional[int] = Field(default=None, ge=1, le=22)
+    pay_stage: Optional[int] = None
+    basic_pay_raw: Optional[float] = None
+    basic_pay_rbps2026: Optional[float] = None  # Mapped point-to-point if pre-Jul 2026
+    interest_free_gp_fund: Optional[bool] = None
+    gpf_subscription: Optional[float] = None
+    gpf_balance_provisional: Optional[float] = None
+    ara_2023_frozen: Optional[float] = None
+    ara_2024_frozen: Optional[float] = None
+    active_loans_advances: list[ParsedSlipLoan] = Field(default_factory=list)
+    field_confidence: dict[str, ConfidenceLevel] = Field(default_factory=dict)
+    warnings: list[str] = Field(default_factory=list)

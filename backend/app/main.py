@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
 from app.engine.monte_carlo import SimulationRequest, run_monte_carlo
 from app.engine.orchestrator import evaluate_with_scenarios, get_starter_presets
+from app.engine.slip_parser import MAX_PDF_BYTES, parse_slip_pdf
 from app.export_excel import build_audit_workbook
-from app.models import EmployeeProfile
+from app.models import EmployeeProfile, ParsedSlipResponse
 from app.rules_loader import load_all_rules, reload_rules
 
 app = FastAPI(
@@ -83,5 +84,17 @@ def export_excel(profile: EmployeeProfile) -> Response:
                 "Content-Disposition": f'attachment; filename="sindh_retirement_audit_{safe_id}.xlsx"'
             },
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/parse-slip", response_model=ParsedSlipResponse)
+async def parse_slip(file: UploadFile = File(...)) -> ParsedSlipResponse:
+    try:
+        pdf_bytes = await file.read(MAX_PDF_BYTES + 1)
+        if len(pdf_bytes) > MAX_PDF_BYTES:
+            raise ValueError("Uploaded PDF exceeds the 10 MB maximum size limit.")
+        rules = load_all_rules()
+        return parse_slip_pdf(pdf_bytes, rules["pay_scales"])
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

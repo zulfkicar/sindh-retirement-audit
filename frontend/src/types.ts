@@ -71,6 +71,11 @@ export interface EmployeeProfile {
   relation: string;
   department: string;
   department_type?: "vacation" | "non_vacation";
+  personnel_number?: string;
+  gpf_account_no?: string;
+  gpf_section?: string;
+  ddo_code?: string;
+  ddo_designation?: string;
   date_of_birth: string;
   joining_ym: string;
   retirement_ym: string;
@@ -323,4 +328,38 @@ export interface SimulationResult {
     variance_share_pct: number;
     direction: "positive" | "negative";
   }>;
+}
+
+export type ConfidenceLevel = "extracted" | "inferred" | "missing";
+
+export interface ParsedSlipLoan {
+  label: string;
+  monthly_deduction: number;
+  balance: number;
+}
+
+export interface ParsedSlipResponse {
+  template_detected: string;
+  slip_ym: string | null;
+  scale_regime: "RBPS-2022" | "RBPS-2026" | null;
+  name: string | null;
+  personnel_number: string | null;
+  ddo_code: string | null;
+  gpf_account_no: string | null;
+  gpf_section: string | null;
+  date_of_birth: string | null;
+  joining_ym: string | null;
+  retirement_ym: string | null;
+  bps: number | null;
+  pay_stage: number | null;
+  basic_pay_raw: number | null;
+  basic_pay_rbps2026: number | null;
+  interest_free_gp_fund: boolean | null;
+  gpf_subscription: number | null;
+  gpf_balance_provisional: number | null;
+  ara_2023_frozen: number | null;
+  ara_2024_frozen: number | null;
+  active_loans_advances: ParsedSlipLoan[];
+  field_confidence: Record<string, ConfidenceLevel>;
+  warnings: string[];
 }

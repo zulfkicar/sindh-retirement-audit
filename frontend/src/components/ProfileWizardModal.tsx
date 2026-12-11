@@ -1,20 +1,28 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Building2,
   Check,
+  FileText,
+  Loader2,
   Plus,
+  Sparkles,
   Trash2,
+  Upload,
   UserPlus,
   X,
 } from "lucide-react";
+import { parseSalarySlip } from "../api";
 import type {
   AgSindhSlip,
   BpsPeriod,
+  ConfidenceLevel,
   EmployeeProfile,
   GpFundAdvance,
   LeaveServicePeriod,
+  ParsedSlipResponse,
   ProjectionAssumptions,
 } from "../types";
 
@@ -82,6 +90,47 @@ function defaultAsOfYm(): string {
   return `${y}-${m}`;
 }
 
+function fiscalYearForYm(ym: string): string | null {
+  if (!YM_REGEX.test(ym)) return null;
+  const [yStr, mStr] = ym.split("-");
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (m >= 7) {
+    return `${y}-${String(y + 1).slice(-2)}`;
+  }
+  return `${y - 1}-${String(y).slice(-2)}`;
+}
+
+const CONFIDENCE_STYLES: Record<
+  ConfidenceLevel,
+  { label: string; className: string }
+> = {
+  extracted: {
+    label: "Extracted",
+    className: "bg-emerald-100 text-emerald-800 ring-1 ring-emerald-200",
+  },
+  inferred: {
+    label: "Inferred",
+    className: "bg-amber-100 text-amber-800 ring-1 ring-amber-200",
+  },
+  missing: {
+    label: "Missing",
+    className: "bg-rose-100 text-rose-800 ring-1 ring-rose-200",
+  },
+};
+
+const ConfidenceBadge: React.FC<{ level?: ConfidenceLevel }> = ({ level }) => {
+  if (!level) return null;
+  const style = CONFIDENCE_STYLES[level];
+  return (
+    <span
+      className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold leading-none ${style.className}`}
+    >
+      {style.label}
+    </span>
+  );
+};
+
 export const ProfileWizardModal: React.FC<Props> = ({
   open,
   existingIds,
@@ -106,6 +155,24 @@ export const ProfileWizardModal: React.FC<Props> = ({
   const [currentPayAsOfYm, setCurrentPayAsOfYm] = useState<string>(defaultAsOfYm);
   const [ara2023Frozen, setAra2023Frozen] = useState<string>("0");
   const [ara2024Frozen, setAra2024Frozen] = useState<string>("0");
+  const [interestFreeGpFund, setInterestFreeGpFund] = useState<boolean>(false);
+
+  // AG Sindh & DDO metadata (used in Reconciliation Letter)
+  const [personnelNumber, setPersonnelNumber] = useState("");
+  const [gpfAccountNo, setGpfAccountNo] = useState("");
+  const [gpfSection, setGpfSection] = useState("");
+  const [ddoCode, setDdoCode] = useState("");
+  const [ddoDesignation, setDdoDesignation] = useState(
+    "Drawing & Disbursing Officer (DDO)"
+  );
+
+  // Phase 2A: AG Sindh SAP Salary Slip PDF upload state
+  const slipInputRef = useRef<HTMLInputElement | null>(null);
+  const [isDraggingSlip, setIsDraggingSlip] = useState(false);
+  const [slipUploading, setSlipUploading] = useState(false);
+  const [slipError, setSlipError] = useState<string | null>(null);
+  const [slipFileName, setSlipFileName] = useState<string | null>(null);
+  const [parsedSlip, setParsedSlip] = useState<ParsedSlipResponse | null>(null);
 
   // Step 2: Promotion Timeline, GP Fund Advances & Optional Latest AG Slip
   const [bpsHistory, setBpsHistory] = useState<BpsPeriod[]>([]);
@@ -159,6 +226,17 @@ export const ProfileWizardModal: React.FC<Props> = ({
     setCurrentPayAsOfYm(defaultAsOfYm());
     setAra2023Frozen("0");
     setAra2024Frozen("0");
+    setInterestFreeGpFund(false);
+    setPersonnelNumber("");
+    setGpfAccountNo("");
+    setGpfSection("");
+    setDdoCode("");
+    setDdoDesignation("Drawing & Disbursing Officer (DDO)");
+    setIsDraggingSlip(false);
+    setSlipUploading(false);
+    setSlipError(null);
+    setSlipFileName(null);
+    setParsedSlip(null);
     setBpsHistory([]);
     setGpAdvances([]);
     setAgSlips([]);
@@ -199,6 +277,108 @@ export const ProfileWizardModal: React.FC<Props> = ({
     if (autoRet) {
       setRetirementYm(autoRet);
       setRetirementManuallyEdited(false);
+    }
+  };
+
+  const handleSlipFile = async (file: File) => {
+    setSlipError(null);
+    setSlipUploading(true);
+    setSlipFileName(file.name);
+    try {
+      const res = await parseSalarySlip(file);
+      setParsedSlip(res);
+
+      if (res.name) {
+        setName(res.name);
+      }
+      if (res.date_of_birth && DOB_REGEX.test(res.date_of_birth)) {
+        setDateOfBirth(res.date_of_birth);
+        if (!res.retirement_ym) {
+          const autoRet = computeRetirementYmFromDob(res.date_of_birth);
+          if (autoRet) {
+            setRetirementYm(autoRet);
+            setRetirementManuallyEdited(false);
+          }
+        }
+      }
+      if (res.retirement_ym && YM_REGEX.test(res.retirement_ym)) {
+        setRetirementYm(res.retirement_ym);
+        setRetirementManuallyEdited(false);
+      }
+      if (res.joining_ym && YM_REGEX.test(res.joining_ym)) {
+        setJoiningYm(res.joining_ym);
+      }
+      if (res.bps !== null && res.bps >= 1 && res.bps <= 22) {
+        setCurrentBps(res.bps);
+      }
+      const mappedBasicPay = res.basic_pay_rbps2026 ?? res.basic_pay_raw;
+      if (mappedBasicPay !== null && mappedBasicPay > 0) {
+        setCurrentBasicPay(String(Math.round(mappedBasicPay)));
+      }
+      if (res.slip_ym && YM_REGEX.test(res.slip_ym)) {
+        setCurrentPayAsOfYm(res.slip_ym);
+      }
+      if (res.ara_2023_frozen !== null && res.ara_2023_frozen >= 0) {
+        setAra2023Frozen(String(Math.round(res.ara_2023_frozen)));
+      }
+      if (res.ara_2024_frozen !== null && res.ara_2024_frozen >= 0) {
+        setAra2024Frozen(String(Math.round(res.ara_2024_frozen)));
+      }
+      if (res.interest_free_gp_fund !== null) {
+        setInterestFreeGpFund(res.interest_free_gp_fund);
+      }
+      if (res.personnel_number) {
+        setPersonnelNumber(res.personnel_number);
+      }
+      if (res.gpf_account_no) {
+        setGpfAccountNo(res.gpf_account_no);
+      }
+      if (res.gpf_section) {
+        setGpfSection(res.gpf_section);
+      }
+      if (res.ddo_code) {
+        setDdoCode(res.ddo_code);
+      }
+
+      if (res.gpf_balance_provisional !== null && res.gpf_balance_provisional >= 0) {
+        const fy = (res.slip_ym && fiscalYearForYm(res.slip_ym)) || newSlipFy || "2025-26";
+        setNewSlipFy(fy);
+        const provisionalSlip: AgSindhSlip = {
+          fiscal_year: fy,
+          reported_closing_balance: res.gpf_balance_provisional,
+          reported_profit: null,
+          note: res.slip_ym
+            ? `Provisional GPF balance from ${res.slip_ym} AG Sindh SAP slip`
+            : "Provisional GPF balance from AG Sindh SAP slip",
+        };
+        setAgSlips((prev) =>
+          [...prev.filter((s) => s.fiscal_year !== fy), provisionalSlip].sort((a, b) =>
+            a.fiscal_year.localeCompare(b.fiscal_year)
+          )
+        );
+      }
+    } catch (err: any) {
+      setSlipError(err?.message || "Failed to parse AG Sindh salary slip PDF.");
+    } finally {
+      setSlipUploading(false);
+    }
+  };
+
+  const handleSlipInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) {
+      void handleSlipFile(file);
+    }
+  };
+
+  const handleSlipDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingSlip(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      void handleSlipFile(file);
     }
   };
 
@@ -379,6 +559,12 @@ export const ProfileWizardModal: React.FC<Props> = ({
       relation: relation.trim() || name.trim().split(/\s+/)[0] || "Officer",
       department: department.trim() || "Government of Sindh",
       department_type: departmentType,
+      personnel_number: personnelNumber.trim(),
+      gpf_account_no: gpfAccountNo.trim(),
+      gpf_section: gpfSection.trim(),
+      ddo_code: ddoCode.trim(),
+      ddo_designation:
+        ddoDesignation.trim() || "Drawing & Disbursing Officer (DDO)",
       date_of_birth: dateOfBirth,
       joining_ym: joiningYm,
       retirement_ym: retirementYm,
@@ -389,7 +575,7 @@ export const ProfileWizardModal: React.FC<Props> = ({
       senior_post_allowance: 0,
       ara_2023_frozen: Math.max(0, Number(ara2023Frozen) || 0),
       ara_2024_frozen: Math.max(0, Number(ara2024Frozen) || 0),
-      interest_free_gp_fund: false,
+      interest_free_gp_fund: interestFreeGpFund,
       stop_gp_deductions_months_before_retirement: 3,
       opening_gp_balance: 0,
       bps_history: bpsHistory,
@@ -508,13 +694,179 @@ export const ProfileWizardModal: React.FC<Props> = ({
             {/* STEP 1: Identity & Basic Pay */}
             {step === 1 && (
               <div className="space-y-5">
-                {/* Phase 2A: Mount AG Sindh SAP Salary Slip PDF upload dropzone here */}
+                {/* Phase 2A: AG Sindh SAP Salary Slip PDF Upload Dropzone */}
+                <div className="space-y-3">
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (!isDraggingSlip) setIsDraggingSlip(true);
+                    }}
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setIsDraggingSlip(true);
+                    }}
+                    onDragLeave={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setIsDraggingSlip(false);
+                    }}
+                    onDrop={handleSlipDrop}
+                    className={`rounded-xl border-2 border-dashed p-4 transition-colors ${
+                      isDraggingSlip
+                        ? "border-emerald-500 bg-emerald-50/70"
+                        : "border-slate-200 bg-slate-50/70 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="h-9 w-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                          {slipUploading ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <FileText className="w-4 h-4" />
+                          )}
+                        </div>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold text-slate-900">
+                              Auto-Fill from AG Sindh SAP Salary Slip (PDF)
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-semibold">
+                              <Sparkles className="w-3 h-3" />
+                              APPM 4.6.12.9
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            {slipUploading
+                              ? `Parsing ${slipFileName || "salary slip PDF"} offline...`
+                              : "Drag & drop your AG Sindh monthly pay statement PDF here, or pick a file to extract pay, DOB, joining date, GPF & DDO codes."}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <input
+                          ref={slipInputRef}
+                          type="file"
+                          accept=".pdf,application/pdf"
+                          onChange={handleSlipInputChange}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          disabled={slipUploading}
+                          onClick={() => slipInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 text-white px-3 py-2 text-xs font-medium hover:bg-slate-800 disabled:opacity-50"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          {slipUploading ? "Parsing..." : "Upload Slip PDF"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {slipError && (
+                    <div className="rounded-xl bg-rose-50 ring-1 ring-rose-200 px-3.5 py-2.5 text-xs text-rose-800 flex items-center justify-between gap-2">
+                      <span>{slipError}</span>
+                      <button
+                        type="button"
+                        onClick={() => setSlipError(null)}
+                        aria-label="Dismiss slip error"
+                        className="text-rose-500 hover:text-rose-800"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  {parsedSlip && (
+                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-slate-900">
+                            {parsedSlip.template_detected}
+                          </span>
+                          {parsedSlip.scale_regime && (
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-semibold">
+                              {parsedSlip.scale_regime}
+                            </span>
+                          )}
+                          {parsedSlip.slip_ym && (
+                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-medium tabular-nums">
+                              Slip: {parsedSlip.slip_ym}
+                            </span>
+                          )}
+                          {parsedSlip.pay_stage !== null && (
+                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-medium tabular-nums">
+                              Stage {parsedSlip.pay_stage}
+                            </span>
+                          )}
+                          {parsedSlip.gpf_subscription !== null && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-medium tabular-nums">
+                              GPF Sub: Rs. {parsedSlip.gpf_subscription.toLocaleString("en-PK")}/mo
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setParsedSlip(null);
+                            setSlipFileName(null);
+                          }}
+                          className="text-[11px] font-medium text-slate-500 hover:text-slate-800"
+                        >
+                          Clear slip badges
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                        <span>Confidence:</span>
+                        <ConfidenceBadge level="extracted" />
+                        <ConfidenceBadge level="inferred" />
+                        <ConfidenceBadge level="missing" />
+                      </div>
+
+                      {parsedSlip.warnings.length > 0 && (
+                        <div className="rounded-lg bg-amber-50 ring-1 ring-amber-200 px-3 py-2 text-[11px] text-amber-900 space-y-1">
+                          <div className="flex items-center gap-1.5 font-semibold">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                            <span>Parser Notes &amp; Warnings</span>
+                          </div>
+                          <ul className="list-disc pl-4 space-y-0.5">
+                            {parsedSlip.warnings.map((w, idx) => (
+                              <li key={idx}>{w}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {parsedSlip.active_loans_advances.length > 0 && (
+                        <div className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-700">
+                          <span className="font-semibold text-slate-900">
+                            Active Loans / Advances detected:{" "}
+                          </span>
+                          {parsedSlip.active_loans_advances
+                            .map(
+                              (l) =>
+                                `${l.label} (Ded: Rs. ${l.monthly_deduction.toLocaleString("en-PK")}/mo, Bal: Rs. ${l.balance.toLocaleString("en-PK")})`
+                            )
+                            .join(" · ")}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-700">
-                      Employee Full Name *
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-700">
+                        Employee Full Name *
+                      </span>
+                      <ConfidenceBadge level={parsedSlip?.field_confidence.name} />
+                    </div>
                     <input
                       type="text"
                       required
@@ -552,9 +904,14 @@ export const ProfileWizardModal: React.FC<Props> = ({
                   </label>
 
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-700">
-                      Date of Birth *
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-700">
+                        Date of Birth *
+                      </span>
+                      <ConfidenceBadge
+                        level={parsedSlip?.field_confidence.date_of_birth}
+                      />
+                    </div>
                     <input
                       type="date"
                       required
@@ -565,19 +922,24 @@ export const ProfileWizardModal: React.FC<Props> = ({
                   </label>
 
                   <label className="block">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-slate-700">
                         Retirement Month (Superannuation) *
                       </span>
-                      {retirementManuallyEdited && (
-                        <button
-                          type="button"
-                          onClick={handleAutoComputeRetirement}
-                          className="text-[11px] font-medium text-indigo-600 hover:text-indigo-800"
-                        >
-                          Reset to DOB+60y
-                        </button>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        <ConfidenceBadge
+                          level={parsedSlip?.field_confidence.retirement_ym}
+                        />
+                        {retirementManuallyEdited && (
+                          <button
+                            type="button"
+                            onClick={handleAutoComputeRetirement}
+                            className="text-[11px] font-medium text-indigo-600 hover:text-indigo-800"
+                          >
+                            Reset to DOB+60y
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <input
                       type="month"
@@ -592,9 +954,14 @@ export const ProfileWizardModal: React.FC<Props> = ({
                   </label>
 
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-700">
-                      Joining Month (Regular Service) *
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-700">
+                        Joining Month (Regular Service) *
+                      </span>
+                      <ConfidenceBadge
+                        level={parsedSlip?.field_confidence.joining_ym}
+                      />
+                    </div>
                     <input
                       type="month"
                       required
@@ -605,9 +972,12 @@ export const ProfileWizardModal: React.FC<Props> = ({
                   </label>
 
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-700">
-                      Current Grade (BPS-1 to BPS-22) *
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-700">
+                        Current Grade (BPS-1 to BPS-22) *
+                      </span>
+                      <ConfidenceBadge level={parsedSlip?.field_confidence.bps} />
+                    </div>
                     <select
                       value={currentBps}
                       onChange={(e) => setCurrentBps(Number(e.target.value))}
@@ -622,9 +992,19 @@ export const ProfileWizardModal: React.FC<Props> = ({
                   </label>
 
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-700">
-                      Current Running Basic Pay (RBPS-2026, PKR) *
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-700">
+                        Current Running Basic Pay (RBPS-2026, PKR) *
+                      </span>
+                      <ConfidenceBadge
+                        level={
+                          parsedSlip
+                            ? parsedSlip.field_confidence.basic_pay_rbps2026 ??
+                              parsedSlip.field_confidence.basic_pay_raw
+                            : undefined
+                        }
+                      />
+                    </div>
                     <input
                       type="number"
                       min={1}
@@ -636,9 +1016,14 @@ export const ProfileWizardModal: React.FC<Props> = ({
                   </label>
 
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-700">
-                      Current Pay As-Of Month
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-700">
+                        Current Pay As-Of Month
+                      </span>
+                      <ConfidenceBadge
+                        level={parsedSlip?.field_confidence.slip_ym}
+                      />
+                    </div>
                     <input
                       type="month"
                       value={currentPayAsOfYm}
@@ -648,9 +1033,14 @@ export const ProfileWizardModal: React.FC<Props> = ({
                   </label>
 
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-700">
-                      Frozen ARA-2023 (30% of PS-2022, PKR)
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-700">
+                        Frozen ARA-2023 (30% of PS-2022, PKR)
+                      </span>
+                      <ConfidenceBadge
+                        level={parsedSlip?.field_confidence.ara_2023_frozen}
+                      />
+                    </div>
                     <input
                       type="number"
                       min={0}
@@ -661,9 +1051,14 @@ export const ProfileWizardModal: React.FC<Props> = ({
                   </label>
 
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-700">
-                      Frozen ARA-2024 (22% of PS-2022, PKR)
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-700">
+                        Frozen ARA-2024 (22% of PS-2022, PKR)
+                      </span>
+                      <ConfidenceBadge
+                        level={parsedSlip?.field_confidence.ara_2024_frozen}
+                      />
+                    </div>
                     <input
                       type="number"
                       min={0}
@@ -672,6 +1067,127 @@ export const ProfileWizardModal: React.FC<Props> = ({
                       className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums"
                     />
                   </label>
+
+                  <label className="sm:col-span-2 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 cursor-pointer">
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={interestFreeGpFund}
+                        onChange={(e) => setInterestFreeGpFund(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                      />
+                      <div>
+                        <span className="text-xs font-medium text-slate-800">
+                          Interest-Free GP Fund Account (Zero Markup)
+                        </span>
+                        <span className="block text-[11px] text-slate-500">
+                          Detected from GPF Interest flag on AG Sindh SAP salary slips.
+                        </span>
+                      </div>
+                    </div>
+                    <ConfidenceBadge
+                      level={parsedSlip?.field_confidence.interest_free_gp_fund}
+                    />
+                  </label>
+                </div>
+
+                {/* AG Sindh & DDO Identifiers */}
+                <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+                  <div>
+                    <h3 className="text-xs font-semibold text-slate-900">
+                      AG Sindh &amp; DDO Identifiers (Optional)
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Persisted on the profile to pre-populate official AG Sindh GP Fund reconciliation letters.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className="block">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-slate-700">
+                          Personnel Number
+                        </span>
+                        <ConfidenceBadge
+                          level={parsedSlip?.field_confidence.personnel_number}
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="e.g. 10293847"
+                        value={personnelNumber}
+                        onChange={(e) => setPersonnelNumber(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs tabular-nums"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-slate-700">
+                          GPF Account No.
+                        </span>
+                        <ConfidenceBadge
+                          level={parsedSlip?.field_confidence.gpf_account_no}
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="e.g. EDN-KHI-12345"
+                        value={gpfAccountNo}
+                        onChange={(e) => setGpfAccountNo(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs tabular-nums"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-slate-700">
+                          AG Sindh GPF Section
+                        </span>
+                        <ConfidenceBadge
+                          level={parsedSlip?.field_confidence.gpf_section}
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="e.g. Education-IV"
+                        value={gpfSection}
+                        onChange={(e) => setGpfSection(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-slate-700">
+                          DDO Code
+                        </span>
+                        <ConfidenceBadge
+                          level={parsedSlip?.field_confidence.ddo_code}
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="e.g. KQ-0412"
+                        value={ddoCode}
+                        onChange={(e) => setDdoCode(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs tabular-nums"
+                      />
+                    </label>
+
+                    <label className="block sm:col-span-2">
+                      <span className="text-[11px] font-medium text-slate-700">
+                        DDO Designation
+                      </span>
+                      <input
+                        type="text"
+                        placeholder="Drawing & Disbursing Officer (DDO)"
+                        value={ddoDesignation}
+                        onChange={(e) => setDdoDesignation(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
             )}
@@ -892,13 +1408,18 @@ export const ProfileWizardModal: React.FC<Props> = ({
 
                 {/* Optional Latest AG Sindh Slip */}
                 <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      3. Latest AG Sindh GP Fund Statement (Optional)
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Enter a reported AG Sindh annual closing balance to immediately audit missing credits or markup discrepancies.
-                    </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        3. Latest AG Sindh GP Fund Statement (Optional)
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Enter a reported AG Sindh annual closing balance to immediately audit missing credits or markup discrepancies.
+                      </p>
+                    </div>
+                    <ConfidenceBadge
+                      level={parsedSlip?.field_confidence.gpf_balance_provisional}
+                    />
                   </div>
 
                   {agSlips.length > 0 && (
