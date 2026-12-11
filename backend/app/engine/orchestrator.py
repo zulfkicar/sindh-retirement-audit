@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import json
 from copy import deepcopy
+from pathlib import Path
 from typing import Any
+
+from pydantic import ValidationError
 
 from app.engine.gp_fund import reconstruct_gp_fund
 from app.engine.leave import calculate_leave_account
@@ -11,10 +15,10 @@ from app.models import (
     AgSindhSlip,
     BpsPeriod,
     EmployeeProfile,
-    GpFundAdvance,
-    LeaveServicePeriod,
     ProjectionAssumptions,
 )
+
+LOCAL_PROFILES_PATH = Path(__file__).resolve().parents[3] / "data" / "local_profiles.json"
 
 
 def evaluate_profile(profile: EmployeeProfile, rules: dict[str, Any]) -> dict[str, Any]:
@@ -184,52 +188,41 @@ def evaluate_with_scenarios(
     return baseline
 
 
-def get_starter_presets() -> list[EmployeeProfile]:
+def get_demo_presets() -> list[EmployeeProfile]:
     """
-    Profiles initialized from AG Sindh 2026 Monthly Salary Statements:
-    - Demo Officer A (Mother): Personnel #00000001, GPF SED-000001, DOB 1969-09-04, Joined 2005-10, Retires 2029-09
-    - Demo Officer B (Father): Personnel #00000002, GPF SED-000002, DOB 1972-10-21, Joined 1997-03, Retires 2032-10
-    Promotion dates (BPS-16 -> 17 -> 18 -> 19) and any GP advances can be refined in the GP Fund Audit tab.
+    Strictly anonymized synthetic demo profiles for Government of Sindh employees.
+    Used as the privacy-safe fallback when data/local_profiles.json is absent.
     """
-    mother = EmployeeProfile(
-        id="demo-officer-a-2029",
-        name="Demo Officer A (Mother)",
-        relation="Mother",
-        department="Govt Science College, Sindh (College Ed Dept, Sindh)",
-        date_of_birth="1969-09-04",
-        joining_ym="2005-10",
-        retirement_ym="2029-09",
+    officer_a = EmployeeProfile(
+        id="demo-officer-a-bps19",
+        name="Demo Officer A — BPS-19 College Faculty",
+        relation="Demo A",
+        department="Govt Science College (College Education Dept, Sindh)",
+        department_type="vacation",
+        date_of_birth="1970-06-15",
+        joining_ym="2006-07",
+        retirement_ym="2030-06",
         current_bps=19,
         current_basic_pay=160010,
         current_pay_as_of_ym="2026-12",
-        ara_2023_frozen=33678,
-        ara_2024_frozen=27509,
+        ara_2023_frozen=32000,
+        ara_2024_frozen=24000,
         interest_free_gp_fund=False,
         stop_gp_deductions_months_before_retirement=3,
         bps_history=[
-            BpsPeriod(effective_from="2005-10", bps=16, designation="Starting Role (BPS-16)"),
-            BpsPeriod(effective_from="2009-08", bps=17, designation="Lecturer (w.e.f. 10-Aug-2009)"),
-            BpsPeriod(effective_from="2018-11", bps=18, designation="Assistant Professor (w.e.f. 31-Oct-2018)"),
-            BpsPeriod(effective_from="2026-11", bps=19, designation="Associate Professor (w.e.f. 20-Nov-2026)"),
+            BpsPeriod(effective_from="2006-07", bps=17, designation="Lecturer (BPS-17)"),
+            BpsPeriod(effective_from="2017-07", bps=18, designation="Assistant Professor (BPS-18)"),
+            BpsPeriod(effective_from="2026-10", bps=19, designation="Associate Professor (BPS-19)"),
         ],
         gp_advances=[],
         ag_sindh_slips=[
             AgSindhSlip(
                 fiscal_year="2025-26",
-                reported_closing_balance=1436461,
-                note="Provisional GPF Balance from May 2026 AG Sindh Salary Slip (SED-000001)",
+                reported_closing_balance=950000,
+                note="Synthetic sample AG Sindh provisional GPF slip for audit demo",
             ),
         ],
-        leave_periods=[
-            LeaveServicePeriod(
-                id="m-lv-1",
-                from_ym="2005-10",
-                to_ym="2029-09",
-                duty_type="vacation_full",
-                lfp_taken_days=0,
-                note="Govt Science College teaching service (update if any LFP taken or non-vacation duty)",
-            ),
-        ],
+        leave_periods=[],
         assumptions=ProjectionAssumptions(
             future_gp_profit_rate=11.5,
             commutation_percentage=35.0,
@@ -237,48 +230,54 @@ def get_starter_presets() -> list[EmployeeProfile]:
         ),
     )
 
-    father = EmployeeProfile(
-        id="demo-officer-b-2032",
-        name="Demo Officer B (Father)",
-        relation="Father",
-        department="Govt Science College, Sindh (College Ed Dept, Sindh)",
-        date_of_birth="1972-10-21",
-        joining_ym="1997-03",
-        retirement_ym="2032-10",
-        current_bps=19,
-        current_basic_pay=203610,
+    officer_b = EmployeeProfile(
+        id="demo-officer-b-bps17",
+        name="Demo Officer B — BPS-17 Secretariat",
+        relation="Demo B",
+        department="General Administration Dept (Govt of Sindh)",
+        department_type="non_vacation",
+        date_of_birth="1975-03-10",
+        joining_ym="2002-07",
+        retirement_ym="2035-03",
+        current_bps=17,
+        current_basic_pay=115790,
         current_pay_as_of_ym="2026-12",
-        ara_2023_frozen=45378,
-        ara_2024_frozen=36267,
+        ara_2023_frozen=24500,
+        ara_2024_frozen=18500,
         interest_free_gp_fund=False,
         stop_gp_deductions_months_before_retirement=3,
         bps_history=[
-            BpsPeriod(effective_from="1997-03", bps=17, designation="Lecturer (w.e.f. 20-Mar-1997)"),
-            BpsPeriod(effective_from="2011-07", bps=18, designation="Assistant Professor (w.e.f. 11-Jul-2011)"),
-            BpsPeriod(effective_from="2022-01", bps=19, designation="Associate Professor (w.e.f. 19-Jan-2022)"),
+            BpsPeriod(effective_from="2002-07", bps=16, designation="Assistant (BPS-16)"),
+            BpsPeriod(effective_from="2016-01", bps=17, designation="Section Officer (BPS-17)"),
         ],
         gp_advances=[],
         ag_sindh_slips=[
             AgSindhSlip(
                 fiscal_year="2025-26",
-                reported_closing_balance=2066695,
-                note="Provisional GPF Balance from March 2026 AG Sindh Salary Slip (SED-000002)",
-            )
-        ],
-        leave_periods=[
-            LeaveServicePeriod(
-                id="f-lv-1",
-                from_ym="1997-03",
-                to_ym="2032-10",
-                duty_type="vacation_full",
-                lfp_taken_days=0,
-                note="Govt Science College teaching service (update if any LFP taken or non-vacation duty)",
+                reported_closing_balance=1450000,
+                note="Synthetic sample AG Sindh provisional GPF slip for audit demo",
             ),
         ],
+        leave_periods=[],
         assumptions=ProjectionAssumptions(
             future_gp_profit_rate=11.5,
             commutation_percentage=35.0,
             lpr_option="encash",
         ),
     )
-    return [mother, father]
+    return [officer_a, officer_b]
+
+
+def get_starter_presets() -> list[EmployeeProfile]:
+    """
+    Loads local git-ignored profiles from data/local_profiles.json if present and valid;
+    otherwise falls back to anonymized synthetic demo presets.
+    """
+    if LOCAL_PROFILES_PATH.exists():
+        try:
+            raw = json.loads(LOCAL_PROFILES_PATH.read_text(encoding="utf-8"))
+            if isinstance(raw, list) and len(raw) > 0:
+                return [EmployeeProfile.model_validate(item) for item in raw]
+        except (OSError, json.JSONDecodeError, ValidationError, TypeError, ValueError):
+            pass
+    return get_demo_presets()

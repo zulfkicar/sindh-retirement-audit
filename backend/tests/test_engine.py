@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+
 from fastapi.testclient import TestClient
 
+import app.engine.orchestrator as orch
 from app.engine.gp_fund import reconstruct_gp_fund
 from app.engine.leave import calculate_leave_account
-from app.engine.orchestrator import evaluate_with_scenarios, get_starter_presets
+from app.engine.orchestrator import evaluate_with_scenarios, get_demo_presets
 from app.engine.pension import calculate_pension_and_grants, project_basic_pay_series
 from app.main import app
 from app.models import (
@@ -157,7 +160,8 @@ def test_pension_and_commutation_at_age_60():
     assert res["group_insurance_payout"] == 0
 
 
-def test_api_endpoints_and_presets():
+def test_api_endpoints_and_presets(monkeypatch, tmp_path):
+    monkeypatch.setattr(orch, "LOCAL_PROFILES_PATH", tmp_path / "missing_local_profiles.json")
     health = client.get("/api/health")
     assert health.status_code == 200
 
@@ -165,6 +169,7 @@ def test_api_endpoints_and_presets():
     assert presets.status_code == 200
     data = presets.json()
     assert len(data) == 2
+    assert [item["id"] for item in data] == ["demo-officer-a-bps19", "demo-officer-b-bps17"]
 
     calc = client.post("/api/calculate", json=data[0])
     assert calc.status_code == 200
@@ -263,10 +268,20 @@ def test_exact_ara_based_rbps_merger():
 
 def test_early_voluntary_retirement_comparison():
     rules = load_all_rules()
-    presets = get_starter_presets()
-    father = presets[1]  # Demo Officer B, retires 2032-10, 35+ yrs service
-    father.assumptions.early_retirement_ym = "2029-10"  # 3 years early -> Age 57 -> 6% penalty
-    res = evaluate_with_scenarios(father, rules)
+    synthetic_officer = EmployeeProfile(
+        id="synthetic-early-ret",
+        name="Synthetic Senior Officer",
+        date_of_birth="1972-10-01",
+        joining_ym="1997-07",
+        retirement_ym="2032-10",
+        current_bps=19,
+        current_basic_pay=214510,
+        current_pay_as_of_ym="2026-12",
+        assumptions=ProjectionAssumptions(
+            early_retirement_ym="2029-10",  # 3 years early -> Age 57 -> 6% penalty
+        ),
+    )
+    res = evaluate_with_scenarios(synthetic_officer, rules)
     assert res["is_early_retirement"] is True
     assert res["retirement_ym"] == "2029-10"
     cmp = res["early_retirement_comparison"]
@@ -278,11 +293,11 @@ def test_early_voluntary_retirement_comparison():
 
 
 def test_monte_carlo_1000_simulations_endpoint():
-    presets = get_starter_presets()
+    demos = get_demo_presets()
     resp = client.post(
         "/api/simulate",
         json={
-            "profile": presets[1].model_dump(),
+            "profile": demos[1].model_dump(),
             "config": {"n_simulations": 1000, "seed": 42},
         },
     )
@@ -302,18 +317,18 @@ def test_symbolic_reasoner_and_kb_endpoint():
     kb = kb_resp.json()
     assert len(kb["rules"]) >= 10
 
-    presets = get_starter_presets()
+    demos = get_demo_presets()
     rules = load_all_rules()
 
-    # Officer A triggers GPF audit flag, Dec 1 Pay Fixation Option (promoted Nov 2026), and Leave < 365d
-    officer_a_res = evaluate_with_scenarios(presets[0], rules)
+    # Demo Officer A triggers GPF audit flag, Dec 1 Pay Fixation Option (promoted Oct 2026), and Leave < 365d
+    officer_a_res = evaluate_with_scenarios(demos[0], rules)
     officer_a_ids = {a["rule_id"] for a in officer_a_res["advisories"]}
     assert "SINDH-GPF-AUDIT-01" in officer_a_ids
     assert "SINDH-PAY-OPT-01" in officer_a_ids
     assert "SINDH-LEAVE-VAC-01" in officer_a_ids
 
-    # Demo Officer B triggers GPF audit flag and BPS-19 Max Stage Ceiling
-    officer_b_res = evaluate_with_scenarios(presets[1], rules)
+    # Demo Officer B triggers GPF audit flag and BPS-17 Max Stage Ceiling
+    officer_b_res = evaluate_with_scenarios(demos[1], rules)
     officer_b_ids = {a["rule_id"] for a in officer_b_res["advisories"]}
     assert "SINDH-GPF-AUDIT-01" in officer_b_ids
     assert "SINDH-PAY-CEIL-01" in officer_b_ids
@@ -423,3 +438,57 @@ def test_phase1a_department_type_default_leave_accrual():
     vac_res = calculate_leave_account(vac_profile, final_basic_pay=80000, rules=rules)
     assert vac_res["total_earned_days"] == 12.0
     assert vac_res["periods_breakdown"][0]["duty_type"] == "vacation_full"
+
+
+def test_phase1b_demo_presets_are_anonymized():
+    rules = load_all_rules()
+    demos = get_demo_presets()
+    assert len(demos) == 2
+    assert [p.id for p in demos] == ["demo-officer-a-bps19", "demo-officer-b-bps17"]
+
+    for profile in demos:
+        assert profile.id.startswith("demo-")
+        assert "Demo Officer" in profile.name
+        res = evaluate_with_scenarios(profile, rules)
+        assert res["summary"]["net_cash_at_retirement"] > 0
+
+
+def test_phase1b_local_profile_loader_and_fallback(monkeypatch, tmp_path):
+    # 1. Missing file falls back to demo presets
+    missing_path = tmp_path / "nonexistent_local_profiles.json"
+    monkeypatch.setattr(orch, "LOCAL_PROFILES_PATH", missing_path)
+    loaded_missing = orch.get_starter_presets()
+    assert [p.id for p in loaded_missing] == ["demo-officer-a-bps19", "demo-officer-b-bps17"]
+
+    resp_missing = client.get("/api/presets")
+    assert resp_missing.status_code == 200
+    assert [p["id"] for p in resp_missing.json()] == ["demo-officer-a-bps19", "demo-officer-b-bps17"]
+
+    # 2. Invalid JSON falls back safely to demo presets
+    invalid_path = tmp_path / "invalid_local_profiles.json"
+    invalid_path.write_text("{not valid json", encoding="utf-8")
+    monkeypatch.setattr(orch, "LOCAL_PROFILES_PATH", invalid_path)
+    loaded_invalid = orch.get_starter_presets()
+    assert [p.id for p in loaded_invalid] == ["demo-officer-a-bps19", "demo-officer-b-bps17"]
+
+    # 3. Valid synthetic local JSON is loaded cleanly
+    valid_path = tmp_path / "valid_local_profiles.json"
+    synthetic_local = EmployeeProfile(
+        id="synthetic-local-1",
+        name="Synthetic Local Officer",
+        department_type="non_vacation",
+        date_of_birth="1974-05-20",
+        joining_ym="2000-07",
+        retirement_ym="2034-05",
+        current_bps=18,
+        current_basic_pay=129770,
+    )
+    valid_path.write_text(json.dumps([synthetic_local.model_dump()]), encoding="utf-8")
+    monkeypatch.setattr(orch, "LOCAL_PROFILES_PATH", valid_path)
+    loaded_valid = orch.get_starter_presets()
+    assert len(loaded_valid) == 1
+    assert loaded_valid[0].id == "synthetic-local-1"
+
+    resp_valid = client.get("/api/presets")
+    assert resp_valid.status_code == 200
+    assert [p["id"] for p in resp_valid.json()] == ["synthetic-local-1"]
