@@ -1,6 +1,8 @@
-name: Deploy Frontend to GitHub Pages
+name: Deploy Static Pyodide App to GitHub Pages
 
 on:
+  push:
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -25,11 +27,14 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
-      - name: Build static bundle for GitHub Pages
+      - name: Bundle Python engine & Sindh rules for Pyodide
+        working-directory: frontend
+        run: node scripts/bundle-pyodide.mjs
+      - name: Build static Pyodide bundle for GitHub Pages
         working-directory: frontend
         env:
           VITE_BASE_PATH: /sindh-retirement-audit/
-          VITE_API_BASE: ${{ vars.VITE_API_BASE || '' }}
+          VITE_STATIC_PYODIDE: "true"
         run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
