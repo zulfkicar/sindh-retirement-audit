@@ -91,3 +91,48 @@ export async function parseSalarySlip(file: File): Promise<ParsedSlipResponse> {
   }
   return res.json();
 }
+
+export async function openReconciliationLetter(profile: EmployeeProfile): Promise<void> {
+  // Synchronously pre-open a blank tab on user gesture so browsers do not block the async popup
+  const popup = window.open("", "_blank");
+
+  try {
+    const res = await fetch(`${API_BASE}/api/export/reconciliation-letter`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(profile),
+    });
+
+    if (!res.ok) {
+      const err = await res
+        .json()
+        .catch(() => ({ detail: `Failed to generate reconciliation letter (${res.status})` }));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+
+    const html = await res.text();
+
+    if (popup && !popup.closed) {
+      popup.document.open();
+      popup.document.write(html);
+      popup.document.close();
+      return;
+    }
+
+    const safeId = profile.id.replace(/[^a-zA-Z0-9_-]/g, "_") || "profile";
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ag_sindh_reconciliation_${safeId}.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    if (popup && !popup.closed) {
+      popup.close();
+    }
+    throw err;
+  }
+}

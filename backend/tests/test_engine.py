@@ -598,3 +598,110 @@ def test_phase2b_new_symbolic_rules_positive_and_negative_triggers():
         "SINDH-LEAVE-VAC-01",
     ):
         assert rule_id not in neg_ids
+
+
+def test_phase2c_reconciliation_letter_with_slips():
+    rules = load_all_rules()
+    profile = EmployeeProfile(
+        id="synthetic/letter 01",
+        name="Synthetic Reconciliation Officer",
+        department="Govt Model College, Sindh",
+        department_type="vacation",
+        date_of_birth="1970-05-15",
+        joining_ym="2010-07",
+        retirement_ym="2030-05",
+        current_bps=18,
+        current_basic_pay=129770,
+        current_pay_as_of_ym="2026-12",
+        personnel_number="10887766",
+        gpf_account_no="EDU-887766",
+        gpf_section="GPF-IV",
+        ddo_code="KQ4321",
+        ddo_designation="Principal",
+        ag_sindh_slips=[
+            AgSindhSlip(
+                fiscal_year="2024-25",
+                reported_closing_balance=500000,
+                note="Missing Dec credit",
+            )
+        ],
+    )
+    calc = evaluate_with_scenarios(profile, rules)
+    finding = calc["gp_fund"]["audit_findings"][0]
+    expected_closing_str = f"Rs. {round(finding['expected_closing_balance']):,}"
+    variance_val = round(finding["variance"])
+    expected_var_str = f"+Rs. {variance_val:,}" if variance_val > 0 else f"Rs. {variance_val:,}"
+
+    resp = client.post("/api/export/reconciliation-letter", json=profile.model_dump())
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/html")
+    assert (
+        resp.headers["content-disposition"]
+        == 'inline; filename="ag_sindh_reconciliation_synthetic_letter_01.html"'
+    )
+
+    body = resp.text
+    for token in (
+        "10887766",
+        "EDU-887766",
+        "GPF-IV",
+        "KQ4321",
+        "Principal",
+        "2024-25",
+        expected_closing_str,
+        "Rs. 500,000",
+        expected_var_str,
+        "Missing Dec credit",
+        "Formal Attachment Checklist",
+        "5-Sheet Audit Excel Workbook",
+    ):
+        assert token in body
+
+
+def test_phase2c_reconciliation_letter_empty_slips_and_xss_escaping():
+    empty_profile = EmployeeProfile(
+        id="synthetic-empty-slips",
+        name="Synthetic Empty Slips Officer",
+        date_of_birth="1972-03-10",
+        joining_ym="2015-07",
+        retirement_ym="2032-03",
+        current_bps=17,
+        current_basic_pay=74690,
+        ag_sindh_slips=[],
+    )
+    empty_resp = client.post("/api/export/reconciliation-letter", json=empty_profile.model_dump())
+    assert empty_resp.status_code == 200
+    assert empty_resp.headers["content-type"].startswith("text/html")
+    assert "No AG Sindh slips entered yet" in empty_resp.text
+
+    xss_a = "<script>alert(1)</script>"
+    xss_b = '"><img src=x onerror=alert(2)>'
+    xss_profile = EmployeeProfile(
+        id="synthetic-xss",
+        name=f"Officer {xss_a}",
+        department=f"Dept {xss_b}",
+        date_of_birth="1972-03-10",
+        joining_ym="2018-07",
+        retirement_ym="2032-03",
+        current_bps=17,
+        current_basic_pay=74690,
+        personnel_number=xss_a,
+        gpf_account_no=xss_b,
+        gpf_section=xss_a,
+        ddo_code=xss_b,
+        ag_sindh_slips=[
+            AgSindhSlip(
+                fiscal_year="2024-25",
+                reported_closing_balance=100000,
+                note=f"{xss_a}{xss_b}",
+            )
+        ],
+    )
+    xss_resp = client.post("/api/export/reconciliation-letter", json=xss_profile.model_dump())
+    assert xss_resp.status_code == 200
+    html_body = xss_resp.text
+
+    assert xss_a not in html_body
+    assert "<img" not in html_body
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_body
+    assert "&quot;&gt;&lt;img src=x onerror=alert(2)&gt;" in html_body

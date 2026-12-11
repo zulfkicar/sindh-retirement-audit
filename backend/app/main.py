@@ -8,6 +8,7 @@ from app.engine.monte_carlo import SimulationRequest, run_monte_carlo
 from app.engine.orchestrator import evaluate_with_scenarios, get_starter_presets
 from app.engine.slip_parser import MAX_PDF_BYTES, parse_slip_pdf
 from app.export_excel import build_audit_workbook
+from app.export_letter import generate_reconciliation_letter_html
 from app.models import EmployeeProfile, ParsedSlipResponse
 from app.rules_loader import load_all_rules, reload_rules
 
@@ -82,6 +83,23 @@ def export_excel(profile: EmployeeProfile) -> Response:
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             headers={
                 "Content-Disposition": f'attachment; filename="sindh_retirement_audit_{safe_id}.xlsx"'
+            },
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/export/reconciliation-letter")
+def export_reconciliation_letter(profile: EmployeeProfile) -> Response:
+    try:
+        rules = load_all_rules()
+        html_str = generate_reconciliation_letter_html(profile, rules)
+        safe_id = "".join(c if c.isalnum() or c in "-_" else "_" for c in profile.id)
+        return Response(
+            content=html_str,
+            media_type="text/html; charset=utf-8",
+            headers={
+                "Content-Disposition": f'inline; filename="ag_sindh_reconciliation_{safe_id}.html"'
             },
         )
     except ValueError as exc:

@@ -5,9 +5,13 @@ import {
   Plus,
   Trash2,
   FileSearch,
+  FileText,
   Layers,
+  Loader2,
   Table2,
+  X,
 } from "lucide-react";
+import { openReconciliationLetter } from "../api";
 import type {
   AgSindhSlip,
   BpsPeriod,
@@ -32,6 +36,8 @@ export const GpFundAuditTab: React.FC<Props> = ({
   const { gp_fund: gp } = result;
   const [ledgerView, setLedgerView] = useState<"yearly" | "monthly">("yearly");
   const [selectedFy, setSelectedFy] = useState<string>("ALL");
+  const [generatingLetter, setGeneratingLetter] = useState(false);
+  const [letterError, setLetterError] = useState<string | null>(null);
 
   // New AG Slip form state
   const [newSlipFy, setNewSlipFy] = useState("2025-26");
@@ -136,6 +142,18 @@ export const GpFundAuditTab: React.FC<Props> = ({
     });
   };
 
+  const handleGenerateLetter = async () => {
+    try {
+      setGeneratingLetter(true);
+      setLetterError(null);
+      await openReconciliationLetter(profile);
+    } catch (err: any) {
+      setLetterError(err?.message || "Failed to generate AG Sindh reconciliation letter.");
+    } finally {
+      setGeneratingLetter(false);
+    }
+  };
+
   const filteredMonthly =
     selectedFy === "ALL"
       ? gp.monthly_ledger
@@ -143,6 +161,52 @@ export const GpFundAuditTab: React.FC<Props> = ({
 
   return (
     <div className="space-y-6 animate-enter">
+      {/* Top Action Header */}
+      <div className="bg-white rounded-2xl p-5 shadow-card flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">
+            GP Fund Reconstruction &amp; AG Sindh Reconciliation
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Compare reconstructed monthly compounding against AG Sindh annual slips and generate a formal DDO-routed reconciliation packet.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleGenerateLetter}
+          disabled={generatingLetter}
+          className="inline-flex items-center gap-2 rounded-xl bg-rose-600 text-white px-4 py-2.5 text-xs font-semibold hover:bg-rose-700 disabled:opacity-50 active:scale-[0.96] transition-transform"
+        >
+          {generatingLetter ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Generating Letter...</span>
+            </>
+          ) : (
+            <>
+              <FileText className="w-4 h-4" />
+              <span>Generate AG Sindh Reconciliation Letter</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {letterError && (
+        <div className="rounded-2xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-xs text-rose-800 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{letterError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLetterError(null)}
+            aria-label="Dismiss letter error"
+            className="rounded-lg p-1 text-rose-500 hover:text-rose-800 hover:bg-rose-100 transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
       {/* Audit KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-2xl p-5 shadow-card">
@@ -216,11 +280,31 @@ export const GpFundAuditTab: React.FC<Props> = ({
       {/* Audit Findings Section */}
       {gp.audit_findings.length > 0 && (
         <div className="bg-white rounded-2xl p-6 shadow-card">
-          <div className="flex items-center gap-2 mb-4">
-            <FileSearch className="w-4 h-4 text-rose-600" />
-            <h2 className="text-base font-semibold text-slate-900">
-              AG Sindh Statement Discrepancy Analysis
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2">
+              <FileSearch className="w-4 h-4 text-rose-600" />
+              <h2 className="text-base font-semibold text-slate-900">
+                AG Sindh Statement Discrepancy Analysis
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={handleGenerateLetter}
+              disabled={generatingLetter}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 text-white px-3.5 py-2 text-xs font-medium hover:bg-slate-800 disabled:opacity-50 active:scale-[0.96] transition-transform"
+            >
+              {generatingLetter ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Generating Letter...</span>
+                </>
+              ) : (
+                <>
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Generate AG Sindh Reconciliation Letter</span>
+                </>
+              )}
+            </button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
