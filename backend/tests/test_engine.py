@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import json
+import random
 
 from fastapi.testclient import TestClient
 
 import app.engine.orchestrator as orch
+from app.engine.calibration import calibrate_vasicek_ar1
 from app.engine.gp_fund import reconstruct_gp_fund
 from app.engine.leave import calculate_leave_account
+from app.engine.monte_carlo import SimulationConfig, run_monte_carlo
 from app.engine.orchestrator import evaluate_with_scenarios, get_demo_presets
 from app.engine.pension import calculate_pension_and_grants, project_basic_pay_series
 from app.main import app
@@ -705,3 +708,98 @@ def test_phase2c_reconciliation_letter_empty_slips_and_xss_escaping():
     assert "<img" not in html_body
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_body
     assert "&quot;&gt;&lt;img src=x onerror=alert(2)&gt;" in html_body
+
+
+def test_phase3a_vasicek_ar1_parameter_recovery_and_calibration_endpoint():
+    rng = random.Random(123)
+    phi_true = 0.65
+    mu_true = 12.0
+    sigma_true = 0.5
+    alpha_true = mu_true * (1.0 - phi_true)
+
+    series = [mu_true]
+    for _ in range(499):
+        nxt = alpha_true + phi_true * series[-1] + rng.gauss(0.0, sigma_true)
+        series.append(nxt)
+
+    recovered = calibrate_vasicek_ar1(series)
+    assert recovered["n_observations"] == 500
+    assert recovered["n_transitions"] == 499
+    assert abs(recovered["phi_hat"] - phi_true) < 0.1
+    assert abs(recovered["mu_hat"] - mu_true) < 0.4
+    assert abs(recovered["sigma_epsilon"] - sigma_true) < 0.1
+    assert recovered["phi_se"] > 0
+    assert recovered["mu_se"] > 0
+    assert recovered["alpha_se"] > 0
+    assert 0.0 < recovered["r_squared"] < 1.0
+
+    resp = client.get("/api/calibration")
+    assert resp.status_code == 200
+    cal = resp.json()
+    assert cal["regime_start_fy"] == "2000-01"
+    assert cal["regime_end_fy"] == "2025-26"
+    assert cal["n_observations"] == 26
+    assert cal["n_transitions"] == 25
+    assert cal["excluded_pre_2000_count"] > 0
+    assert 0.0 < cal["phi_hat"] < 1.0
+    assert 10.0 < cal["mu_hat"] < 15.0
+    assert 0.0 < cal["r_squared"] < 1.0
+    assert cal["mu_se"] > 0.0
+
+
+def test_phase3a_sobol_indices_and_calibrated_simulation():
+    rules = load_all_rules()
+    demo_profile = get_demo_presets()[1]
+
+    payload = {
+        "profile": demo_profile.model_dump(),
+        "config": {
+            "n_simulations": 400,
+            "use_calibrated_ar1": True,
+            "compute_sobol": True,
+            "sobol_samples": 256,
+            "seed": 42,
+        },
+    }
+    resp1 = client.post("/api/simulate", json=payload)
+    assert resp1.status_code == 200
+    body1 = resp1.json()
+
+    assert body1["calibration"] is not None
+    assert body1["calibration"]["regime_start_fy"] == "2000-01"
+
+    sobol = body1["sobol_sensitivity"]
+    assert len(sobol) == 5
+    for item in sobol:
+        assert item["total_effect"] >= 0.0
+        assert item["total_effect"] >= item["first_order"] - 0.05
+        assert item["interaction_effect"] >= 0.0
+
+    sum_first_order = sum(item["first_order"] for item in sobol)
+    assert 0.7 <= sum_first_order <= 1.3
+
+    # Deterministic reproducibility for fixed seed
+    resp2 = client.post("/api/simulate", json=payload)
+    assert resp2.status_code == 200
+    body2 = resp2.json()
+    assert body2["sobol_sensitivity"] == sobol
+    assert body2["net_cash"] == body1["net_cash"]
+
+    # Zero-variance guard: all uncertainty sources disabled
+    zero_cfg = SimulationConfig(
+        n_simulations=100,
+        rbps_merger_prob=0.0,
+        gp_rate_volatility=0.0,
+        bps20_promotion_prob=0.0,
+        use_36_month_avg_prob=0.0,
+        group_insurance_prob=0.0,
+        compute_sobol=True,
+        sobol_samples=64,
+        seed=42,
+    )
+    zero_res = run_monte_carlo(demo_profile, rules, zero_cfg)
+    assert len(zero_res["sobol_sensitivity"]) == 5
+    for item in zero_res["sobol_sensitivity"]:
+        assert item["first_order"] == 0.0
+        assert item["total_effect"] == 0.0
+        assert item["interaction_effect"] == 0.0

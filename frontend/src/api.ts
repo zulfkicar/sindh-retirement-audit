@@ -1,5 +1,6 @@
 import type {
   CalculationResult,
+  CalibrationResult,
   EmployeeProfile,
   ParsedSlipResponse,
   SimulationConfig,
@@ -24,6 +25,12 @@ export async function fetchRules(): Promise<Record<string, any>> {
 export async function fetchSymbolicKb(): Promise<SymbolicKbResponse> {
   const res = await fetch(`${API_BASE}/api/kb`);
   if (!res.ok) throw new Error(`Failed to fetch symbolic knowledge base (${res.status})`);
+  return res.json();
+}
+
+export async function fetchCalibration(): Promise<CalibrationResult> {
+  const res = await fetch(`${API_BASE}/api/calibration`);
+  if (!res.ok) throw new Error(`Failed to fetch calibration (${res.status})`);
   return res.json();
 }
 

@@ -299,6 +299,31 @@ export interface SymbolicKbResponse {
   rules: SymbolicKbRule[];
 }
 
+export interface CalibrationResult {
+  regime_start_fy: string;
+  regime_end_fy: string;
+  n_observations: number;
+  n_transitions: number;
+  mu_hat: number;
+  mu_se: number;
+  phi_hat: number;
+  phi_se: number;
+  alpha_hat: number;
+  alpha_se: number;
+  sigma_epsilon: number;
+  sigma_mle: number;
+  r_squared: number;
+  kappa_continuous: number | null;
+  excluded_pre_2000_count: number;
+}
+
+export interface SobolSensitivityItem {
+  factor: string;
+  first_order: number;
+  total_effect: number;
+  interaction_effect: number;
+}
+
 export interface SimulationConfig {
   n_simulations: number;
   gp_rate_mean: number;
@@ -308,6 +333,9 @@ export interface SimulationConfig {
   use_36_month_avg_prob: number;
   group_insurance_prob: number;
   seed: number;
+  use_calibrated_ar1?: boolean;
+  compute_sobol?: boolean;
+  sobol_samples?: number;
 }
 
 export interface DistributionSummary {
@@ -351,6 +379,8 @@ export interface SimulationResult {
     variance_share_pct: number;
     direction: "positive" | "negative";
   }>;
+  sobol_sensitivity?: SobolSensitivityItem[];
+  calibration?: CalibrationResult | null;
 }
 
 export type ConfidenceLevel = "extracted" | "inferred" | "missing";

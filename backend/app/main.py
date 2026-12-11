@@ -4,6 +4,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
+from app.engine.calibration import calibrate_from_rules
 from app.engine.monte_carlo import SimulationRequest, run_monte_carlo
 from app.engine.orchestrator import evaluate_with_scenarios, get_starter_presets
 from app.engine.slip_parser import MAX_PDF_BYTES, parse_slip_pdf
@@ -51,6 +52,16 @@ def refresh_rules() -> dict:
 @app.get("/api/presets")
 def get_presets() -> list[dict]:
     return [p.model_dump() for p in get_starter_presets()]
+
+
+@app.get("/api/calibration")
+def get_calibration() -> dict:
+    """Empirical Vasicek AR(1) calibration on 2000-01..2025-26 Sindh GP Fund profit rates."""
+    try:
+        rules = load_all_rules()
+        return calibrate_from_rules(rules)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/calculate")

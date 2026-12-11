@@ -7,17 +7,25 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.engine.calibration import calibrate_from_rules
 from app.engine.gp_fund import (
     fiscal_year_for_ym,
     get_bps_for_month,
     get_monthly_subscription,
     iter_months,
     reconstruct_gp_fund,
-    ym_index,
 )
 from app.engine.leave import calculate_leave_account
 from app.engine.pension import calculate_pension_and_grants, project_basic_pay_series
 from app.models import EmployeeProfile
+
+SOBOL_FACTOR_NAMES: tuple[str, ...] = (
+    "RBPS Pay-Scale Merger",
+    "Future GP Fund Profit Rates",
+    "BPS-20 Promotion",
+    "36-Month Avg Pay Rule",
+    "Group Insurance Payout",
+)
 
 
 class SimulationConfig(BaseModel):
@@ -29,6 +37,9 @@ class SimulationConfig(BaseModel):
     use_36_month_avg_prob: float = Field(default=0.25, ge=0.0, le=1.0)
     group_insurance_prob: float = Field(default=0.15, ge=0.0, le=1.0)
     seed: int = Field(default=42)
+    use_calibrated_ar1: bool = Field(default=False)
+    compute_sobol: bool = Field(default=True)
+    sobol_samples: int = Field(default=256, ge=64, le=1024)
 
 
 class SimulationRequest(BaseModel):
@@ -110,6 +121,47 @@ def _pearson_corr(xs: list[float], ys: list[float]) -> float:
     return num / (dx * dy)
 
 
+def _sample_crn_row(rng_obj: random.Random, n_fy: int) -> tuple[Any, ...]:
+    """
+    Fixed-dimension Common Random Numbers (CRN) sample vector across the 5 factors:
+      0: RBPS Pay-Scale Merger       -> (u_occurs, u_year, u_ara23, u_ara24, u_ara26, u_future_ara)
+      1: Future GP Fund Profit Rates -> tuple of N(0, 1) shocks of length n_fy
+      2: BPS-20 Promotion            -> (u_occurs, u_month)
+      3: 36-Month Avg Pay Rule       -> (u_avg36,)
+      4: Group Insurance Payout      -> (u_gi,)
+    """
+    f0_merger = (
+        rng_obj.random(),
+        rng_obj.random(),
+        rng_obj.random(),
+        rng_obj.random(),
+        rng_obj.random(),
+        rng_obj.random(),
+    )
+    f1_rates = tuple(rng_obj.gauss(0.0, 1.0) for _ in range(n_fy))
+    f2_bps20 = (rng_obj.random(), rng_obj.random())
+    f3_avg36 = (rng_obj.random(),)
+    f4_gi = (rng_obj.random(),)
+    return (f0_merger, f1_rates, f2_bps20, f3_avg36, f4_gi)
+
+
+def _weighted_choice_from_u(
+    candidates: list[int],
+    weights: list[float],
+    u: float,
+) -> int:
+    total_w = sum(weights)
+    if total_w <= 0:
+        return candidates[-1]
+    target = u * total_w
+    cum = 0.0
+    for val, w in zip(candidates, weights):
+        cum += w
+        if target <= cum:
+            return val
+    return candidates[-1]
+
+
 def run_monte_carlo(
     profile: EmployeeProfile,
     rules: dict[str, Any],
@@ -122,7 +174,8 @@ def run_monte_carlo(
     3. Stochastic BPS-20 promotion timing
     4. Policy toggles (36-month avg pay rule, Group Insurance retirement payout)
 
-    Precomputes historical GP Fund closing balance through FY 2025-26 once for speed (<150ms for 1,000 runs).
+    Also computes Saltelli Sobol First-Order (S_i) and Total-Effect (S_Ti) sensitivity
+    indices via Common Random Numbers (CRN) when config.compute_sobol is True.
     """
     rng = random.Random(config.seed)
     n = config.n_simulations
@@ -175,12 +228,12 @@ def run_monte_carlo(
     eligible_leave_days = base_leave["eligible_days_capped_365"]
 
     # Determine valid merger years before retirement
-    ret_year = int(eff_profile.retirement_ym.split("-")[0])
     candidate_merger_years = [
         yr for yr in (2029, 2030, 2031, 2032) if f"{yr}-07" <= eff_profile.retirement_ym
     ]
     # Weights favoring 2030 & 2031 (4-5 yrs after RBPS-2026)
     year_weights_map = {2029: 0.12, 2030: 0.43, 2031: 0.35, 2032: 0.10}
+    candidate_merger_weights = [year_weights_map.get(y, 0.25) for y in candidate_merger_years]
 
     # Valid months for potential BPS-20 promotion
     promo_start = max("2027-01", eff_profile.current_pay_as_of_ym)
@@ -188,47 +241,53 @@ def run_monte_carlo(
     if len(promo_months) > 3:
         promo_months = promo_months[:-3]
 
-    net_cash_samples: list[float] = []
-    gp_samples: list[float] = []
-    comm_samples: list[float] = []
-    pension_samples: list[float] = []
+    # Calibrated vs manual AR(1) GP Fund profit rate parameters
+    calibration_data: dict[str, Any] | None = None
+    if config.use_calibrated_ar1:
+        calibration_data = calibrate_from_rules(rules)
+        ar1_mu = float(calibration_data["mu_hat"])
+        ar1_phi = float(calibration_data["phi_hat"])
+        ar1_sigma = float(calibration_data["sigma_epsilon"])
+    else:
+        ar1_mu = config.gp_rate_mean
+        ar1_phi = 0.65
+        ar1_sigma = config.gp_rate_volatility
 
-    # Factor tracking for sensitivity correlation
-    f_gp_rate: list[float] = []
-    f_merger_jump: list[float] = []
-    f_bps20: list[float] = []
-    f_avg36: list[float] = []
-    f_gi: list[float] = []
-
-    convergence_points: list[dict[str, Any]] = []
-    running_sum = 0.0
-    checkpoints = set(
-        [10, 25, 50, 100, 150, 200, 300, 400, 500, 650, 800, 1000, n]
-    )
-
-    phi = 0.65  # AR(1) mean-reversion persistence
     last_known_rate = float(rules["gp_fund_profit_rates"]["rates"].get("2025-26", 12.05))
-    gi_map = rules["pension_and_grants"]["grants"].get("group_insurance_sum_assured_by_bps", {})
+    n_fy = len(future_fy_groups)
 
-    for i in range(1, n + 1):
-        sim_profile = deepcopy(eff_profile)
+    def _evaluate_single_path(crn_row: tuple[Any, ...]) -> dict[str, float]:
+        f0_merger, f1_rates, f2_bps20, f3_avg36, f4_gi = crn_row
+        u_merger_occurs, u_merger_yr, u_ara23, u_ara24, u_ara26, u_future_ara = f0_merger
+        u_bps20_occurs, u_bps20_month = f2_bps20
+        (u_avg36,) = f3_avg36
+        (u_gi,) = f4_gi
 
-        # A. Sample AR(1) GP Fund profit rate path for each future FY
+        sim_profile = eff_profile.model_copy(
+            update={"assumptions": eff_profile.assumptions.model_copy()}
+        )
+
+        # A. AR(1) GP Fund profit rate path for each future FY
         cur_rate = last_known_rate
         fy_rates: dict[str, float] = {}
-        for fy, _ in future_fy_groups:
-            shock = rng.gauss(0.0, config.gp_rate_volatility)
-            cur_rate = config.gp_rate_mean + phi * (cur_rate - config.gp_rate_mean) + shock
+        for (fy, _), z_shock in zip(future_fy_groups, f1_rates):
+            shock = ar1_sigma * z_shock
+            cur_rate = ar1_mu + ar1_phi * (cur_rate - ar1_mu) + shock
             cur_rate = max(6.0, min(20.0, cur_rate))
             fy_rates[fy] = cur_rate
         avg_sim_gp_rate = (
-            sum(fy_rates.values()) / len(fy_rates) if fy_rates else config.gp_rate_mean
+            sum(fy_rates.values()) / len(fy_rates) if fy_rates else ar1_mu
         )
 
-        # B. Sample BPS-20 promotion
+        # B. BPS-20 promotion
         got_bps20 = 0.0
-        if eff_profile.current_bps < 20 and promo_months and rng.random() < config.bps20_promotion_prob:
-            sim_profile.assumptions.expected_bps20_promotion_ym = rng.choice(promo_months)
+        if (
+            eff_profile.current_bps < 20
+            and promo_months
+            and u_bps20_occurs < config.bps20_promotion_prob
+        ):
+            promo_idx = min(len(promo_months) - 1, int(u_bps20_month * len(promo_months)))
+            sim_profile.assumptions.expected_bps20_promotion_ym = promo_months[promo_idx]
             got_bps20 = 1.0
         else:
             sim_profile.assumptions.expected_bps20_promotion_ym = (
@@ -237,24 +296,26 @@ def run_monte_carlo(
             if sim_profile.assumptions.expected_bps20_promotion_ym:
                 got_bps20 = 1.0
 
-        # C. Sample RBPS Merger (only if candidate years exist before retirement)
+        # C. RBPS Merger (only if candidate years exist before retirement)
         merger_occurred = 0.0
         if candidate_merger_years:
-            # Lower effective merger probability if only 2029 is available (just 3 yrs after 2026)
             eff_merger_prob = (
                 config.rbps_merger_prob * 0.20
                 if candidate_merger_years == [2029]
                 else config.rbps_merger_prob
             )
-            if rng.random() < eff_merger_prob:
-                weights = [year_weights_map.get(y, 0.25) for y in candidate_merger_years]
-                chosen_yr = rng.choices(candidate_merger_years, weights=weights, k=1)[0]
+            if u_merger_occurs < eff_merger_prob:
+                chosen_yr = _weighted_choice_from_u(
+                    candidate_merger_years,
+                    candidate_merger_weights,
+                    u_merger_yr,
+                )
                 sim_profile.assumptions.rbps_merger_year = chosen_yr
-                sim_profile.assumptions.merge_ara_2023 = rng.random() < 0.78
-                sim_profile.assumptions.merge_ara_2024 = rng.random() < 0.68
-                sim_profile.assumptions.merge_ara_2026 = rng.random() < 0.90
+                sim_profile.assumptions.merge_ara_2023 = u_ara23 < 0.78
+                sim_profile.assumptions.merge_ara_2024 = u_ara24 < 0.68
+                sim_profile.assumptions.merge_ara_2026 = u_ara26 < 0.90
                 sim_profile.assumptions.merge_future_ara_pct = (
-                    round(rng.uniform(0.0, 12.0), 1) if chosen_yr >= 2030 else 0.0
+                    round(u_future_ara * 12.0, 1) if chosen_yr >= 2030 else 0.0
                 )
                 merger_occurred = 1.0
             else:
@@ -262,11 +323,11 @@ def run_monte_carlo(
         else:
             sim_profile.assumptions.rbps_merger_year = None
 
-        # D. Sample policy flags
-        use_avg36 = rng.random() < config.use_36_month_avg_prob
+        # D. Policy flags
+        use_avg36 = u_avg36 < config.use_36_month_avg_prob
         sim_profile.assumptions.use_36_month_average_pay = use_avg36
 
-        inc_gi = rng.random() < config.group_insurance_prob
+        inc_gi = u_gi < config.group_insurance_prob
         sim_profile.assumptions.include_group_insurance_refund = inc_gi
 
         # Fast forward GP Fund from FY25-26 balance using sampled FY rates
@@ -280,7 +341,7 @@ def run_monte_carlo(
                 sum_m += gp_bal
             if not sim_profile.interest_free_gp_fund:
                 gp_bal += (sum_m * fy_rates[fy]) / 1200.0
-        gp_final = round(gp_bal)
+        gp_final = float(round(gp_bal))
 
         # Pay projection + Pension + Grants
         pay_proj = project_basic_pay_series(sim_profile, rules)
@@ -302,16 +363,51 @@ def run_monte_carlo(
         )
         net_cash = max(0.0, gross_cash - sim_profile.assumptions.pending_recoveries_hba_car)
 
-        net_cash_samples.append(net_cash)
-        gp_samples.append(gp_final)
-        comm_samples.append(pen["commutation_lump_sum"])
-        pension_samples.append(pen["total_monthly_pension"])
+        return {
+            "net_cash": float(net_cash),
+            "gp_final": gp_final,
+            "commutation_lump_sum": float(pen["commutation_lump_sum"]),
+            "total_monthly_pension": float(pen["total_monthly_pension"]),
+            "avg_sim_gp_rate": float(avg_sim_gp_rate),
+            "merger_jump": float(pay_proj["final_basic_pay"]) if merger_occurred else 0.0,
+            "got_bps20": got_bps20,
+            "use_avg36": 1.0 if use_avg36 else 0.0,
+            "inc_gi": 1.0 if inc_gi else 0.0,
+        }
 
-        f_gp_rate.append(avg_sim_gp_rate)
-        f_merger_jump.append(pay_proj["final_basic_pay"] if merger_occurred else 0.0)
-        f_bps20.append(got_bps20)
-        f_avg36.append(1.0 if use_avg36 else 0.0)
-        f_gi.append(1.0 if inc_gi else 0.0)
+    net_cash_samples: list[float] = []
+    gp_samples: list[float] = []
+    comm_samples: list[float] = []
+    pension_samples: list[float] = []
+
+    # Factor tracking for sensitivity correlation
+    f_gp_rate: list[float] = []
+    f_merger_jump: list[float] = []
+    f_bps20: list[float] = []
+    f_avg36: list[float] = []
+    f_gi: list[float] = []
+
+    convergence_points: list[dict[str, Any]] = []
+    running_sum = 0.0
+    checkpoints = set(
+        [10, 25, 50, 100, 150, 200, 300, 400, 500, 650, 800, 1000, n]
+    )
+
+    for i in range(1, n + 1):
+        crn_row = _sample_crn_row(rng, n_fy)
+        path_res = _evaluate_single_path(crn_row)
+
+        net_cash = path_res["net_cash"]
+        net_cash_samples.append(net_cash)
+        gp_samples.append(path_res["gp_final"])
+        comm_samples.append(path_res["commutation_lump_sum"])
+        pension_samples.append(path_res["total_monthly_pension"])
+
+        f_gp_rate.append(path_res["avg_sim_gp_rate"])
+        f_merger_jump.append(path_res["merger_jump"])
+        f_bps20.append(path_res["got_bps20"])
+        f_avg36.append(path_res["use_avg36"])
+        f_gi.append(path_res["inc_gi"])
 
         running_sum += net_cash
         if i in checkpoints:
@@ -349,6 +445,72 @@ def run_monte_carlo(
         reverse=True,
     )
 
+    # Saltelli Sobol First-Order (S_i) & Total-Effect (S_Ti) with isolated CRN RNG stream
+    sobol_sensitivity: list[dict[str, Any]] = []
+    if config.compute_sobol:
+        n_s = config.sobol_samples
+        sobol_rng = random.Random(config.seed + 100003)
+
+        mat_a = [_sample_crn_row(sobol_rng, n_fy) for _ in range(n_s)]
+        mat_b = [_sample_crn_row(sobol_rng, n_fy) for _ in range(n_s)]
+
+        y_a = [_evaluate_single_path(row)["net_cash"] for row in mat_a]
+        y_b = [_evaluate_single_path(row)["net_cash"] for row in mat_b]
+
+        y_all = y_a + y_b
+        mu_all = sum(y_all) / len(y_all)
+        v_y = sum((y - mu_all) ** 2 for y in y_all) / (len(y_all) - 1)
+
+        if v_y <= 1e-12:
+            for factor_name in SOBOL_FACTOR_NAMES:
+                sobol_sensitivity.append(
+                    {
+                        "factor": factor_name,
+                        "first_order": 0.0,
+                        "total_effect": 0.0,
+                        "interaction_effect": 0.0,
+                    }
+                )
+        else:
+            y_a_c = [y - mu_all for y in y_a]
+            y_b_c = [y - mu_all for y in y_b]
+
+            for idx_factor, factor_name in enumerate(SOBOL_FACTOR_NAMES):
+                y_ab = [
+                    _evaluate_single_path(
+                        tuple(
+                            mat_b[m][j] if j == idx_factor else mat_a[m][j]
+                            for j in range(5)
+                        )
+                    )["net_cash"]
+                    for m in range(n_s)
+                ]
+                y_ab_c = [y - mu_all for y in y_ab]
+
+                s_i = (
+                    sum(
+                        yb * (yab - ya)
+                        for ya, yb, yab in zip(y_a_c, y_b_c, y_ab_c)
+                    )
+                    / n_s
+                ) / v_y
+                s_ti = (
+                    0.5
+                    * sum((ya - yab) ** 2 for ya, yab in zip(y_a_c, y_ab_c))
+                    / n_s
+                ) / v_y
+                interaction = max(0.0, round(s_ti - s_i, 4))
+                sobol_sensitivity.append(
+                    {
+                        "factor": factor_name,
+                        "first_order": round(s_i, 4),
+                        "total_effect": round(s_ti, 4),
+                        "interaction_effect": interaction,
+                    }
+                )
+
+            sobol_sensitivity.sort(key=lambda x: x["total_effect"], reverse=True)
+
     return {
         "n_simulations": n,
         "retirement_ym": eff_profile.retirement_ym,
@@ -359,4 +521,6 @@ def run_monte_carlo(
         "monthly_pension": _summarize_distribution(pension_samples),
         "convergence": convergence_points,
         "sensitivity": sensitivity,
+        "sobol_sensitivity": sobol_sensitivity,
+        "calibration": calibration_data,
     }
