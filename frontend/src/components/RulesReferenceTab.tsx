@@ -1,12 +1,14 @@
 import React, { useState } from "react";
 import { BookOpen, Search } from "lucide-react";
 import { formatPKR } from "../format";
+import { NotificationUpdateCenter } from "./NotificationUpdateCenter";
 
 interface Props {
   rules: Record<string, any> | null;
+  onRulesUpdated?: (updatedRules: Record<string, any>) => void;
 }
 
-export const RulesReferenceTab: React.FC<Props> = ({ rules }) => {
+export const RulesReferenceTab: React.FC<Props> = ({ rules, onRulesUpdated }) => {
   const [query, setQuery] = useState("");
   if (!rules) {
     return (
@@ -32,6 +34,10 @@ export const RulesReferenceTab: React.FC<Props> = ({ rules }) => {
 
   return (
     <div className="space-y-6 animate-enter">
+      {onRulesUpdated && (
+        <NotificationUpdateCenter rules={rules} onRulesUpdated={onRulesUpdated} />
+      )}
+
       <div className="bg-white rounded-2xl p-6 shadow-card">
         <div className="flex items-center gap-2 mb-1">
           <BookOpen className="w-4 h-4 text-indigo-600" />

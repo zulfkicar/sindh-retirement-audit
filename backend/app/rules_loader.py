@@ -16,6 +16,8 @@ def load_all_rules() -> dict[str, Any]:
         "pay_scales": "pay_scales.json",
         "commutation_table": "commutation_table.json",
         "pension_and_grants": "pension_and_grants.json",
+        "adhoc_allowances": "adhoc_allowances.json",
+        "changelog": "changelog.json",
         "symbolic_kb": "symbolic_kb.json",
     }
     data: dict[str, Any] = {}

@@ -6,6 +6,11 @@ from fastapi.responses import Response
 
 from app.engine.calibration import calibrate_from_rules
 from app.engine.monte_carlo import SimulationRequest, run_monte_carlo
+from app.engine.notification_parser import (
+    RuleUpdateRequest,
+    apply_rule_update,
+    parse_notification_pdf,
+)
 from app.engine.orchestrator import evaluate_with_scenarios, get_starter_presets
 from app.engine.slip_parser import MAX_PDF_BYTES, parse_slip_pdf
 from app.export_excel import build_audit_workbook
@@ -47,6 +52,25 @@ def get_symbolic_kb() -> dict:
 @app.post("/api/rules/reload")
 def refresh_rules() -> dict:
     return reload_rules()
+
+
+@app.post("/api/rules/parse-notification")
+async def parse_notification(file: UploadFile = File(...)) -> dict:
+    try:
+        pdf_bytes = await file.read(MAX_PDF_BYTES + 1)
+        if len(pdf_bytes) > MAX_PDF_BYTES:
+            raise ValueError("Uploaded PDF exceeds the 10 MB maximum size limit.")
+        return parse_notification_pdf(pdf_bytes)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/rules/update")
+def update_rules(req: RuleUpdateRequest) -> dict:
+    try:
+        return apply_rule_update(req)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/presets")

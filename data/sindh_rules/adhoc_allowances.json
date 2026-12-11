@@ -1,0 +1,63 @@
+{
+  "metadata": {
+    "title": "Government of Sindh Ad-hoc Relief Allowances (ARA) Registry",
+    "notes": "Tracks every Sindh Finance Department annual Ad-hoc Relief Allowance, its base pay scale, percentage, merger status, and official notification citation."
+  },
+  "allowances": [
+    {
+      "code": "ARA-2022",
+      "year": 2022,
+      "effective_from": "2022-07-01",
+      "percentage": 15.0,
+      "base_scale": "RBPS-2017",
+      "bps_scope": "BPS-1 to BPS-22",
+      "status": "merged",
+      "merged_in": "RBPS-2026",
+      "notification_ref": "FD(SR-I)08(01)/2022-23"
+    },
+    {
+      "code": "ARA-2023",
+      "year": 2023,
+      "effective_from": "2023-07-01",
+      "percentage": 30.0,
+      "base_scale": "RBPS-2022",
+      "bps_scope": "BPS-1 to BPS-22 (35% BPS-1..16, 30% BPS-17..22)",
+      "status": "active_frozen",
+      "merged_in": null,
+      "notification_ref": "FD(SR-I)08(01)/2023-24"
+    },
+    {
+      "code": "ARA-2024",
+      "year": 2024,
+      "effective_from": "2024-07-01",
+      "percentage": 22.0,
+      "base_scale": "RBPS-2022",
+      "bps_scope": "BPS-1 to BPS-22 (25% BPS-1..16, 22% BPS-17..22)",
+      "status": "active_frozen",
+      "merged_in": null,
+      "notification_ref": "FD(SR-I)08(01)/2024-25"
+    },
+    {
+      "code": "ARA-2025",
+      "year": 2025,
+      "effective_from": "2025-07-01",
+      "percentage": 10.0,
+      "base_scale": "RBPS-2022",
+      "bps_scope": "BPS-1 to BPS-22",
+      "status": "merged",
+      "merged_in": "RBPS-2026",
+      "notification_ref": "FD(SR-I)08(01)/2025-26"
+    },
+    {
+      "code": "ARA-2026",
+      "year": 2026,
+      "effective_from": "2026-07-01",
+      "percentage": 7.0,
+      "base_scale": "RBPS-2026",
+      "bps_scope": "BPS-1 to BPS-22",
+      "status": "active_running",
+      "merged_in": null,
+      "notification_ref": "FD(SR-I)08(01)/2026-27 (dated 22-Jul-2026)"
+    }
+  ]
+}

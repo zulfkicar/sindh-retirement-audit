@@ -99,6 +99,33 @@ export async function parseSalarySlip(file: File): Promise<ParsedSlipResponse> {
   return res.json();
 }
 
+export async function parseNotificationPdf(file: File): Promise<Record<string, any>> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const res = await fetch(`${API_BASE}/api/rules/parse-notification`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Notification parse failed" }));
+    throw new Error(err.detail || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function applyRuleUpdate(payload: Record<string, any>): Promise<Record<string, any>> {
+  const res = await fetch(`${API_BASE}/api/rules/update`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Rule update failed" }));
+    throw new Error(err.detail || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
 export async function openReconciliationLetter(profile: EmployeeProfile): Promise<void> {
   // Synchronously pre-open a blank tab on user gesture so browsers do not block the async popup
   const popup = window.open("", "_blank");
