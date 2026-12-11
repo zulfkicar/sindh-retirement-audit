@@ -78,6 +78,11 @@ def generate_reconciliation_letter_html(
     # Safe escaped fields
     emp_name = _e(profile.name)
     emp_dept = _e(profile.department)
+    gov_display_raw = str(result.get("jurisdiction_name", "Government of Sindh (AG Sindh)"))
+    gov_title = _e(gov_display_raw.split("(")[0].strip() or "Government of Sindh")
+    accounts_office = _e(
+        result.get("accounts_office", "Accountant General Sindh, Karachi")
+    )
     emp_relation = _e(profile.relation)
     emp_dob = _e(profile.date_of_birth)
     emp_joining = _e(profile.joining_ym)
@@ -539,7 +544,7 @@ def generate_reconciliation_letter_html(
 
     <main class="sheet">
         <header class="gov-header">
-            <div class="gov-title">Government of Sindh</div>
+            <div class="gov-title">{gov_title}</div>
             <div class="gov-subtitle">Application for GP Fund Broadsheet Reconciliation &amp; Missing Credit Adjustment</div>
             <div class="gov-ref-row">
                 <span>Ref: GPF-RECON / {personnel_no} / {gpf_account_no}</span>
@@ -552,7 +557,7 @@ def generate_reconciliation_letter_html(
             <div class="address-indent">
                 The Accounts Officer,<br>
                 GPF Section ({gpf_section}),<br>
-                Office of the Accountant General Sindh, Karachi.
+                Office of the {accounts_office}.
             </div>
         </section>
 
