@@ -433,7 +433,7 @@ export const GpFundAuditTab: React.FC<Props> = ({
               3. BPS Promotion Timeline (Drives Historical Slabs)
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              When did they move from BPS-16 → BPS-17 → BPS-18 → BPS-19?
+              Track grade promotions across service (BPS-1 to BPS-22).
             </p>
           </div>
           <div className="grid grid-cols-12 gap-2">
@@ -448,11 +448,11 @@ export const GpFundAuditTab: React.FC<Props> = ({
               onChange={(e) => setBpsGrade(Number(e.target.value))}
               className="col-span-3 rounded-lg border border-slate-200 px-2 py-2 text-xs bg-white"
             >
-              <option value={16}>BPS-16</option>
-              <option value={17}>BPS-17</option>
-              <option value={18}>BPS-18</option>
-              <option value={19}>BPS-19</option>
-              <option value={20}>BPS-20</option>
+              {Array.from({ length: 22 }, (_, i) => i + 1).map((bps) => (
+                <option key={bps} value={bps}>
+                  BPS-{bps}
+                </option>
+              ))}
             </select>
             <input
               type="text"

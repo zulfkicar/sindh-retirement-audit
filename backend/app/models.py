@@ -15,7 +15,7 @@ def _validate_ym(v: str) -> str:
 
 class BpsPeriod(BaseModel):
     effective_from: str = Field(..., description="YYYY-MM when this BPS started")
-    bps: int = Field(..., ge=16, le=20)
+    bps: int = Field(..., ge=1, le=22)
     designation: str = Field(default="College Faculty")
 
     @field_validator("effective_from")
@@ -140,10 +140,11 @@ class EmployeeProfile(BaseModel):
     name: str
     relation: str = Field(default="Parent")
     department: str = Field(default="College Education Department, Govt of Sindh")
+    department_type: Literal["vacation", "non_vacation"] = Field(default="non_vacation")
     date_of_birth: str = Field(..., description="YYYY-MM-DD")
     joining_ym: str = Field(..., description="YYYY-MM of regular service start")
     retirement_ym: str = Field(..., description="YYYY-MM of retirement")
-    current_bps: int = Field(default=19, ge=16, le=20)
+    current_bps: int = Field(default=19, ge=1, le=22)
     current_basic_pay: float = Field(..., gt=0, description="Current running basic pay (RBPS-2026)")
     current_pay_as_of_ym: str = Field(default="2026-12")
     additional_pensionable_pay: float = Field(default=0.0, ge=0)

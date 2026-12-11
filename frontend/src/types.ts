@@ -70,6 +70,7 @@ export interface EmployeeProfile {
   name: string;
   relation: string;
   department: string;
+  department_type?: "vacation" | "non_vacation";
   date_of_birth: string;
   joining_ym: string;
   retirement_ym: string;

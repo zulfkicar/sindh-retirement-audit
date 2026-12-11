@@ -27,6 +27,7 @@ import { formatMonthLabel, formatPKR, formatPKRCompact } from "../format";
 interface Props {
   profile: EmployeeProfile;
   result: CalculationResult;
+  rules?: Record<string, any> | null;
   onUpdateProfile: (next: EmployeeProfile) => void;
   onNavigateTab: (tab: string) => void;
 }
@@ -34,6 +35,7 @@ interface Props {
 export const OverviewTab: React.FC<Props> = ({
   profile,
   result,
+  rules,
   onUpdateProfile,
   onNavigateTab,
 }) => {
@@ -546,8 +548,16 @@ export const OverviewTab: React.FC<Props> = ({
                       Include Group Insurance on Retirement
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      Auto-uses BPS-{result.pay_projection.final_bps} sum assured (
-                      {result.pay_projection.final_bps >= 20 ? "Rs. 10L" : "Rs. 8.5L"}) if enabled
+                      {(() => {
+                        const finalBps = result.pay_projection.final_bps;
+                        const sumAssured =
+                          rules?.pension_and_grants?.grants?.group_insurance_sum_assured_by_bps?.[
+                            String(finalBps)
+                          ];
+                        return typeof sumAssured === "number"
+                          ? `Auto-uses BPS-${finalBps} sum assured (${formatPKRCompact(sumAssured)}) if enabled`
+                          : `Auto-uses BPS-${finalBps} sum assured if enabled`;
+                      })()}
                     </div>
                   </div>
                   <input

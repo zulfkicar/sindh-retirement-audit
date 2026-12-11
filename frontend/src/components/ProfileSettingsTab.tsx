@@ -80,11 +80,25 @@ export const ProfileSettingsTab: React.FC<Props> = ({ profile, onUpdateProfile }
                 onChange={(e) => updateField("current_bps", Number(e.target.value))}
                 className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white"
               >
-                <option value={16}>BPS-16</option>
-                <option value={17}>BPS-17</option>
-                <option value={18}>BPS-18</option>
-                <option value={19}>BPS-19</option>
-                <option value={20}>BPS-20</option>
+                {Array.from({ length: 22 }, (_, i) => i + 1).map((bps) => (
+                  <option key={bps} value={bps}>
+                    BPS-{bps}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="text-xs font-medium text-slate-600">Department Type (Leave Rules)</span>
+              <select
+                value={profile.department_type ?? "non_vacation"}
+                onChange={(e) =>
+                  updateField("department_type", e.target.value as "vacation" | "non_vacation")
+                }
+                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white"
+              >
+                <option value="non_vacation">Non-Vacation Dept (4 days/mo LFP)</option>
+                <option value="vacation">Vacation Dept (1 day/mo LFP, Teaching)</option>
               </select>
             </label>
 

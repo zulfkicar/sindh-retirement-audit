@@ -17,6 +17,7 @@
       "59": 0.02,
       "60": 0.00
     },
+    "medical_allowance_bps1_to_15_ratio": 0.25,
     "medical_allowance_bps16_to_22_ratio": 0.20,
     "default_cumulative_pension_increase_pct": 0.0,
     "bps20_senior_post_allowance_default": 1100,
@@ -35,11 +36,28 @@
     "group_insurance_retirement_refund_enabled": false,
     "group_insurance_default_amount": 0,
     "group_insurance_sum_assured_by_bps": {
+      "1": 150000,
+      "2": 160000,
+      "3": 170000,
+      "4": 180000,
+      "5": 200000,
+      "6": 220000,
+      "7": 240000,
+      "8": 260000,
+      "9": 280000,
+      "10": 300000,
+      "11": 330000,
+      "12": 360000,
+      "13": 390000,
+      "14": 420000,
+      "15": 450000,
       "16": 500000,
       "17": 600000,
       "18": 700000,
       "19": 850000,
-      "20": 1000000
+      "20": 1000000,
+      "21": 1250000,
+      "22": 1500000
     },
     "group_insurance_note": "In Sindh, Group Insurance (State Life) is currently a risk-only policy (in-service death / 5 yrs post-retirement), not a maturity refund on superannuation. Toggle enabled to model a KP/Balochistan-style retirement payout."
   }

@@ -19,6 +19,8 @@ export const RulesReferenceTab: React.FC<Props> = ({ rules }) => {
   const profitRates: Record<string, number> = rules.gp_fund_profit_rates.rates;
   const subRevisions: Array<any> = rules.gp_fund_subscriptions.revisions;
   const rbps2026: Record<string, any> = rules.pay_scales.charts["RBPS-2026"].scales;
+  const rbps2026Entries = Object.entries(rbps2026).sort(([a], [b]) => Number(a) - Number(b));
+  const allBpsGrades = Array.from({ length: 22 }, (_, i) => String(i + 1));
   const commTable: Record<string, number> = rules.commutation_table.age_next_birthday_factors;
   const kbRules: Array<any> = rules.symbolic_kb?.rules ?? [];
   const filteredKb = query.trim()
@@ -47,28 +49,30 @@ export const RulesReferenceTab: React.FC<Props> = ({ rules }) => {
         {/* RBPS-2026 Pay Scales */}
         <div className="bg-white rounded-2xl p-6 shadow-card">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">
-            Sindh Revised Basic Pay Scales — 2026 (w.e.f. 1 July 2026)
+            Sindh Revised Basic Pay Scales — 2026 (BPS-1 to BPS-22, w.e.f. 1 July 2026)
           </h3>
-          <table className="w-full text-xs tabular-nums">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
-                <th className="py-2 text-left">Grade</th>
-                <th className="py-2 text-right">Initial</th>
-                <th className="py-2 text-right">Annual Inc</th>
-                <th className="py-2 text-right">Maximum</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {Object.entries(rbps2026).map(([bps, row]) => (
-                <tr key={bps}>
-                  <td className="py-2 font-semibold text-slate-900">BPS-{bps}</td>
-                  <td className="py-2 text-right">{formatPKR(row.initial)}</td>
-                  <td className="py-2 text-right">{formatPKR(row.increment)}</td>
-                  <td className="py-2 text-right font-medium">{formatPKR(row.max)}</td>
+          <div className="overflow-x-auto max-h-96">
+            <table className="w-full text-xs tabular-nums">
+              <thead className="sticky top-0 bg-white">
+                <tr className="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
+                  <th className="py-2 text-left">Grade</th>
+                  <th className="py-2 text-right">Initial</th>
+                  <th className="py-2 text-right">Annual Inc</th>
+                  <th className="py-2 text-right">Maximum</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rbps2026Entries.map(([bps, row]) => (
+                  <tr key={bps}>
+                    <td className="py-2 font-semibold text-slate-900">BPS-{bps}</td>
+                    <td className="py-2 text-right">{formatPKR(row.initial)}</td>
+                    <td className="py-2 text-right">{formatPKR(row.increment)}</td>
+                    <td className="py-2 text-right font-medium">{formatPKR(row.max)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         {/* Commutation Table */}
@@ -99,31 +103,31 @@ export const RulesReferenceTab: React.FC<Props> = ({ rules }) => {
         {/* Historical GP Fund Subscriptions */}
         <div className="bg-white rounded-2xl p-6 shadow-card">
           <h3 className="text-sm font-semibold text-slate-900 mb-3">
-            Historical GP Fund Monthly Subscription Slabs
+            Historical GP Fund Monthly Subscription Slabs (BPS-1 to BPS-22)
           </h3>
           <div className="overflow-x-auto max-h-80">
             <table className="w-full text-xs tabular-nums">
               <thead className="sticky top-0 bg-white">
                 <tr className="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
-                  <th className="py-2 text-left">Effective</th>
-                  <th className="py-2 text-right">BPS-16</th>
-                  <th className="py-2 text-right">BPS-17</th>
-                  <th className="py-2 text-right">BPS-18</th>
-                  <th className="py-2 text-right">BPS-19</th>
-                  <th className="py-2 text-right">BPS-20</th>
+                  <th className="py-2 pr-3 text-left sticky left-0 bg-white">Effective</th>
+                  {allBpsGrades.map((bps) => (
+                    <th key={bps} className="py-2 px-2 text-right whitespace-nowrap">
+                      BPS-{bps}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {subRevisions.map((r) => (
                   <tr key={r.effective_from}>
-                    <td className="py-2 font-medium text-slate-900">{r.effective_from}</td>
-                    <td className="py-2 text-right">{formatPKR(r.monthly_by_bps["16"])}</td>
-                    <td className="py-2 text-right">{formatPKR(r.monthly_by_bps["17"])}</td>
-                    <td className="py-2 text-right">{formatPKR(r.monthly_by_bps["18"])}</td>
-                    <td className="py-2 text-right font-medium">
-                      {formatPKR(r.monthly_by_bps["19"])}
+                    <td className="py-2 pr-3 font-medium text-slate-900 sticky left-0 bg-white whitespace-nowrap">
+                      {r.effective_from}
                     </td>
-                    <td className="py-2 text-right">{formatPKR(r.monthly_by_bps["20"])}</td>
+                    {allBpsGrades.map((bps) => (
+                      <td key={bps} className="py-2 px-2 text-right whitespace-nowrap">
+                        {formatPKR(r.monthly_by_bps?.[bps])}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>

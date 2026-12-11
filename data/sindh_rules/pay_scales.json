@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "title": "Government of Sindh Revised Basic Pay Scales (BPS-16 to BPS-20)",
+    "title": "Government of Sindh Revised Basic Pay Scales (BPS-1 to BPS-22)",
     "active_chart": "RBPS-2026",
     "annual_increment_month": 12,
     "notes": "RBPS-2026 took effect 1 July 2026 on a point-to-point basis, merging Adhoc Relief Allowances 2022 & 2025. Annual increment accrues on 1 December each year."
@@ -9,21 +9,55 @@
     "RBPS-2022": {
       "effective_from": "2022-07-01",
       "scales": {
+        "1": { "initial": 13550, "increment": 430, "max": 26450, "stages": 30 },
+        "2": { "initial": 13820, "increment": 490, "max": 28520, "stages": 30 },
+        "3": { "initial": 14260, "increment": 580, "max": 31660, "stages": 30 },
+        "4": { "initial": 14690, "increment": 660, "max": 34490, "stages": 30 },
+        "5": { "initial": 15230, "increment": 750, "max": 37730, "stages": 30 },
+        "6": { "initial": 15760, "increment": 840, "max": 40960, "stages": 30 },
+        "7": { "initial": 16310, "increment": 910, "max": 43610, "stages": 30 },
+        "8": { "initial": 16890, "increment": 1000, "max": 46890, "stages": 30 },
+        "9": { "initial": 17470, "increment": 1090, "max": 50170, "stages": 30 },
+        "10": { "initial": 18050, "increment": 1190, "max": 53750, "stages": 30 },
+        "11": { "initial": 18650, "increment": 1310, "max": 57950, "stages": 30 },
+        "12": { "initial": 19770, "increment": 1430, "max": 62670, "stages": 30 },
+        "13": { "initial": 21160, "increment": 1560, "max": 67960, "stages": 30 },
+        "14": { "initial": 22530, "increment": 1740, "max": 74730, "stages": 30 },
+        "15": { "initial": 23920, "increment": 1980, "max": 83320, "stages": 30 },
         "16": { "initial": 28070, "increment": 2260, "max": 95870, "stages": 30 },
         "17": { "initial": 45070, "increment": 3420, "max": 113470, "stages": 20 },
         "18": { "initial": 56880, "increment": 4260, "max": 142080, "stages": 20 },
         "19": { "initial": 87840, "increment": 4530, "max": 178440, "stages": 20 },
-        "20": { "initial": 102470, "increment": 6690, "max": 196130, "stages": 14 }
+        "20": { "initial": 102470, "increment": 6690, "max": 196130, "stages": 14 },
+        "21": { "initial": 113790, "increment": 7420, "max": 217670, "stages": 14 },
+        "22": { "initial": 122190, "increment": 8710, "max": 244130, "stages": 14 }
       }
     },
     "RBPS-2026": {
       "effective_from": "2026-07-01",
       "scales": {
+        "1": { "initial": 16280, "increment": 520, "max": 31880, "stages": 30 },
+        "2": { "initial": 16600, "increment": 590, "max": 34300, "stages": 30 },
+        "3": { "initial": 17130, "increment": 700, "max": 38130, "stages": 30 },
+        "4": { "initial": 17650, "increment": 790, "max": 41350, "stages": 30 },
+        "5": { "initial": 18300, "increment": 900, "max": 45300, "stages": 30 },
+        "6": { "initial": 18930, "increment": 1010, "max": 49230, "stages": 30 },
+        "7": { "initial": 19590, "increment": 1090, "max": 52290, "stages": 30 },
+        "8": { "initial": 20290, "increment": 1200, "max": 56290, "stages": 30 },
+        "9": { "initial": 20990, "increment": 1310, "max": 60290, "stages": 30 },
+        "10": { "initial": 21680, "increment": 1430, "max": 64580, "stages": 30 },
+        "11": { "initial": 22400, "increment": 1570, "max": 69500, "stages": 30 },
+        "12": { "initial": 23750, "increment": 1720, "max": 75350, "stages": 30 },
+        "13": { "initial": 25420, "increment": 1870, "max": 81520, "stages": 30 },
+        "14": { "initial": 27070, "increment": 2090, "max": 89770, "stages": 30 },
+        "15": { "initial": 28740, "increment": 2380, "max": 100140, "stages": 30 },
         "16": { "initial": 33720, "increment": 2720, "max": 115320, "stages": 30 },
         "17": { "initial": 54140, "increment": 4110, "max": 136340, "stages": 20 },
         "18": { "initial": 68330, "increment": 5120, "max": 170730, "stages": 20 },
         "19": { "initial": 105510, "increment": 5450, "max": 214510, "stages": 20 },
-        "20": { "initial": 123090, "increment": 8040, "max": 235650, "stages": 14 }
+        "20": { "initial": 123090, "increment": 8040, "max": 235650, "stages": 14 },
+        "21": { "initial": 136700, "increment": 8910, "max": 261440, "stages": 14 },
+        "22": { "initial": 146790, "increment": 10460, "max": 293230, "stages": 14 }
       }
     }
   }

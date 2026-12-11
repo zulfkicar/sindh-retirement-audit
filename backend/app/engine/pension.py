@@ -277,11 +277,16 @@ def calculate_pension_and_grants(
     comm_factor = _d(comm_table.get(str(age_nb), comm_table["60"]))
     commutation_lump_sum = commuted_monthly * Decimal("12") * comm_factor
 
-    # Monthly pension additions
+    # Monthly pension additions (25% medical allowance for BPS-1..15, 20% for BPS-16..22)
+    medical_ratio = (
+        _d(pension_rules.get("medical_allowance_bps1_to_15_ratio", 0.25))
+        if final_bps <= 15
+        else _d(pension_rules.get("medical_allowance_bps16_to_22_ratio", 0.20))
+    )
     medical_allowance = (
         _d(profile.assumptions.pension_medical_allowance_monthly)
         if profile.assumptions.pension_medical_allowance_monthly > 0
-        else net_base_pension * _d(pension_rules["medical_allowance_bps16_to_22_ratio"])
+        else net_base_pension * medical_ratio
     )
     inc_ratio = _d(profile.assumptions.cumulative_pension_increase_pct) / Decimal("100")
     pension_increases = net_base_pension * inc_ratio

@@ -317,3 +317,109 @@ def test_symbolic_reasoner_and_kb_endpoint():
     officer_b_ids = {a["rule_id"] for a in officer_b_res["advisories"]}
     assert "SINDH-GPF-AUDIT-01" in officer_b_ids
     assert "SINDH-PAY-CEIL-01" in officer_b_ids
+
+
+def test_phase1a_pay_scales_and_rules_cover_bps_1_to_22():
+    rules = load_all_rules()
+    expected_grades = [str(g) for g in range(1, 23)]
+
+    for chart_name in ("RBPS-2022", "RBPS-2026"):
+        scales = rules["pay_scales"]["charts"][chart_name]["scales"]
+        assert sorted(scales.keys(), key=int) == expected_grades
+        for grade in expected_grades:
+            row = scales[grade]
+            assert row["initial"] + row["stages"] * row["increment"] == row["max"]
+
+    rbps26 = rules["pay_scales"]["charts"]["RBPS-2026"]["scales"]
+    revisions = rules["gp_fund_subscriptions"]["revisions"]
+    assert len(revisions) > 0
+    for rev in revisions:
+        assert sorted(rev["monthly_by_bps"].keys(), key=int) == expected_grades
+
+    rev_2026 = next(r for r in revisions if r["effective_from"] == "2026-10")
+    for grade in expected_grades:
+        g_int = int(grade)
+        rate = 0.03 if g_int == 1 else (0.05 if g_int <= 11 else 0.08)
+        mean_basic = (rbps26[grade]["initial"] + rbps26[grade]["max"]) / 2
+        expected_sub = round(rate * mean_basic)
+        assert rev_2026["monthly_by_bps"][grade] == expected_sub
+
+    gi_table = rules["pension_and_grants"]["grants"]["group_insurance_sum_assured_by_bps"]
+    assert sorted(gi_table.keys(), key=int) == expected_grades
+    assert gi_table["1"] == 150000
+    assert gi_table["22"] == 1500000
+
+
+def test_phase1a_bps1_bps5_bps12_bps22_end_to_end():
+    rules = load_all_rules()
+
+    cases = [
+        # (bps, basic_pay, expected_2026_sub, expected_med_ratio, include_gi, expected_gi)
+        (1, 30000, 722, 0.25, True, 150000),
+        (5, 30000, 1590, 0.25, False, 0),
+        (12, 60000, 3964, 0.25, False, 0),
+        (22, 200000, 17601, 0.20, True, 1500000),
+    ]
+
+    for bps, basic_pay, expected_sub, expected_med_ratio, include_gi, expected_gi in cases:
+        profile = EmployeeProfile(
+            id=f"synthetic-bps-{bps}",
+            name=f"Synthetic Officer BPS-{bps}",
+            date_of_birth="1967-10-01",
+            joining_ym="1997-10",
+            retirement_ym="2027-09",
+            current_bps=bps,
+            current_basic_pay=basic_pay,
+            current_pay_as_of_ym="2027-09",
+            assumptions=ProjectionAssumptions(
+                commutation_percentage=0.0,
+                include_group_insurance_refund=include_gi,
+            ),
+        )
+        res = evaluate_with_scenarios(profile, rules)
+        assert res["gp_fund"]["monthly_ledger"][-1]["bps"] == bps
+        assert res["gp_fund"]["monthly_ledger"][-1]["subscription"] == expected_sub
+
+        pg = res["pension_and_grants"]
+        assert pg["net_monthly_pension_base"] == pg["gross_monthly_pension"]
+        expected_med = round(pg["net_monthly_pension_base"] * expected_med_ratio)
+        assert pg["monthly_medical_allowance"] == expected_med
+        assert pg["group_insurance_payout"] == expected_gi
+
+        api_resp = client.post("/api/calculate", json=profile.model_dump())
+        assert api_resp.status_code == 200
+        api_body = api_resp.json()
+        assert api_body["pension_and_grants"]["monthly_medical_allowance"] == expected_med
+        assert api_body["pension_and_grants"]["group_insurance_payout"] == expected_gi
+
+
+def test_phase1a_department_type_default_leave_accrual():
+    rules = load_all_rules()["pension_and_grants"]
+
+    non_vac_profile = EmployeeProfile(
+        id="synthetic-non-vac",
+        name="Synthetic Admin Officer",
+        department_type="non_vacation",
+        date_of_birth="1975-01-01",
+        joining_ym="2025-07",
+        retirement_ym="2026-06",
+        current_bps=12,
+        current_basic_pay=50000,
+    )
+    non_vac_res = calculate_leave_account(non_vac_profile, final_basic_pay=50000, rules=rules)
+    assert non_vac_res["total_earned_days"] == 48.0
+    assert non_vac_res["periods_breakdown"][0]["duty_type"] == "non_vacation"
+
+    vac_profile = EmployeeProfile(
+        id="synthetic-vac",
+        name="Synthetic Vacation Faculty",
+        department_type="vacation",
+        date_of_birth="1975-01-01",
+        joining_ym="2025-07",
+        retirement_ym="2026-06",
+        current_bps=17,
+        current_basic_pay=80000,
+    )
+    vac_res = calculate_leave_account(vac_profile, final_basic_pay=80000, rules=rules)
+    assert vac_res["total_earned_days"] == 12.0
+    assert vac_res["periods_breakdown"][0]["duty_type"] == "vacation_full"

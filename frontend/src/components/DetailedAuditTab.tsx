@@ -84,6 +84,8 @@ export const DetailedAuditTab: React.FC<Props> = ({ profile, result }) => {
       formula:
         profile.assumptions.pension_medical_allowance_monthly > 0
           ? "Custom monthly medical allowance override"
+          : pay.final_bps <= 15
+          ? "25% of Net Monthly Pension Base (BPS 1–15)"
           : "20% of Net Monthly Pension Base (BPS 16–22)",
       value: `+${formatPKR(pg.monthly_medical_allowance)}/mo`,
     },

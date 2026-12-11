@@ -87,23 +87,31 @@ def calculate_leave_account(
                 }
             )
     else:
-        # Default fallback: full service as vacation_full teaching faculty
+        # Default fallback based on profile.department_type
         total_months = len(iter_months(profile.joining_ym, profile.retirement_ym))
-        earned = _d(total_months) * vac_rate
+        if profile.department_type == "non_vacation":
+            default_duty_type = "non_vacation"
+            default_rate = non_vac_rate
+            default_note = "Default assumption: full service in non-vacation department (4 days/month)"
+        else:
+            default_duty_type = "vacation_full"
+            default_rate = vac_rate
+            default_note = "Default assumption: full service in vacation department (1 day/month)"
+        earned = _d(total_months) * default_rate
         total_earned = earned
         periods_breakdown.append(
             {
                 "id": "default-full-service",
                 "from_ym": profile.joining_ym,
                 "to_ym": profile.retirement_ym,
-                "duty_type": "vacation_full",
+                "duty_type": default_duty_type,
                 "total_months": total_months,
                 "duty_months": total_months,
                 "eol_months": 0,
                 "earned_days": _r2(earned),
                 "debited_days": 0.0,
                 "net_days": _r2(earned),
-                "note": "Default assumption: full service in vacation department (1 day/month)",
+                "note": default_note,
             }
         )
 

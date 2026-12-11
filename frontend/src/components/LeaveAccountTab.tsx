@@ -52,20 +52,48 @@ export const LeaveAccountTab: React.FC<Props> = ({
   };
 
   const pctCap = Math.min(100, Math.round((leave.eligible_days_capped_365 / 365) * 100));
+  const isVacationDept = profile.department_type === "vacation";
 
   return (
     <div className="space-y-6 animate-enter">
       {/* Top Rule Callout */}
       <div className="rounded-2xl bg-indigo-50/70 ring-1 ring-indigo-200 p-4 flex items-start gap-3 text-xs text-indigo-950">
         <Info className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-        <div>
-          <span className="font-semibold">
-            Sindh Civil Servants Leave Rules, 1986 (Vacation Department — Rule 5 & Rule 20):
-          </span>{" "}
-          College teaching faculty earn <strong>1 day/month (12 days/year)</strong> when full
-          academic vacations are availed, and <strong>4 days/month (48 days/year)</strong> during
-          non-vacation postings (e.g., Principal, Directorate, or full vacation detention). Casual
-          Leave & Maternity Leave are <em>not</em> debited from this balance.
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">
+              Sindh Civil Servants Leave Rules, 1986 (Rule 5 &amp; Rule 20):
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                isVacationDept
+                  ? "bg-amber-100 text-amber-900"
+                  : "bg-emerald-100 text-emerald-900"
+              }`}
+            >
+              {isVacationDept
+                ? "Vacation Dept · Default 1d/mo (12d/yr)"
+                : "Non-Vacation Dept · Default 4d/mo (48d/yr)"}
+            </span>
+          </div>
+          <p>
+            {isVacationDept ? (
+              <>
+                Vacation-department staff (e.g., College teaching faculty) earn{" "}
+                <strong>1 day/month (12 days/year)</strong> when full academic vacations are
+                availed, and <strong>4 days/month (48 days/year)</strong> during non-vacation
+                postings (e.g., Principal, Directorate, or full vacation detention).
+              </>
+            ) : (
+              <>
+                Non-vacation department civil servants earn{" "}
+                <strong>4 days/month (48 days/year)</strong> of Leave on Full Pay (LFP) throughout
+                regular duty. If posted to a vacation-department role during any span, add a service
+                period below (1 day/month).
+              </>
+            )}{" "}
+            Casual Leave &amp; Maternity Leave are <em>not</em> debited from this balance.
+          </p>
         </div>
       </div>
 

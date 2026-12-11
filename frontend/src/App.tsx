@@ -147,7 +147,7 @@ export function App() {
               </h1>
             </div>
             <p className="text-xs text-slate-500">
-              College Education Department · BPS-19 Audit & Projection Engine (RBPS-2026)
+              Government of Sindh · BPS-1–22 Audit &amp; Projection Engine (RBPS-2026)
             </p>
           </div>
 
@@ -230,6 +230,7 @@ export function App() {
               <OverviewTab
                 profile={activeProfile}
                 result={result}
+                rules={rules}
                 onUpdateProfile={handleUpdateProfile}
                 onNavigateTab={(t) => setActiveTab(t as TabId)}
               />
