@@ -17,6 +17,7 @@ COPY backend/requirements.txt ./backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
 
 COPY data/sindh_rules/ ./data/sindh_rules/
+COPY data/jurisdictions/ ./data/jurisdictions/
 COPY backend/ ./backend/
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 

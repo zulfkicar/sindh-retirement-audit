@@ -14,12 +14,21 @@ from app.engine.notification_parser import (
     apply_rule_update,
     parse_notification_pdf,
 )
-from app.engine.orchestrator import evaluate_with_scenarios, get_starter_presets
+from app.engine.orchestrator import (
+    compare_across_jurisdictions,
+    evaluate_with_scenarios,
+    get_starter_presets,
+)
 from app.engine.slip_parser import MAX_PDF_BYTES, parse_slip_pdf
 from app.export_excel import build_audit_workbook
 from app.export_letter import generate_reconciliation_letter_html
 from app.models import EmployeeProfile, ParsedSlipResponse
-from app.rules_loader import load_all_rules, reload_rules
+from app.rules_loader import (
+    list_jurisdictions,
+    load_all_rules,
+    load_rules_for_jurisdiction,
+    reload_rules,
+)
 
 app = FastAPI(
     title="Sindh Govt Retirement & GP Fund Audit API",
@@ -42,8 +51,21 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/rules")
-def get_rules() -> dict:
-    return load_all_rules()
+def get_rules(jurisdiction: str = "sindh") -> dict:
+    return load_rules_for_jurisdiction(jurisdiction)
+
+
+@app.get("/api/jurisdictions")
+def get_jurisdictions() -> list[dict]:
+    return list_jurisdictions()
+
+
+@app.post("/api/compare-jurisdictions")
+def compare_jurisdictions(profile: EmployeeProfile) -> dict:
+    try:
+        return compare_across_jurisdictions(profile)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/kb")
@@ -94,7 +116,7 @@ def get_calibration() -> dict:
 @app.post("/api/calculate")
 def calculate(profile: EmployeeProfile) -> dict:
     try:
-        rules = load_all_rules()
+        rules = load_rules_for_jurisdiction(profile.jurisdiction)
         return evaluate_with_scenarios(profile, rules)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -103,7 +125,7 @@ def calculate(profile: EmployeeProfile) -> dict:
 @app.post("/api/simulate")
 def simulate(req: SimulationRequest) -> dict:
     try:
-        rules = load_all_rules()
+        rules = load_rules_for_jurisdiction(req.profile.jurisdiction)
         return run_monte_carlo(req.profile, rules, req.config)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

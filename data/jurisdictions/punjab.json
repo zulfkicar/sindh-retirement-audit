@@ -1,0 +1,52 @@
+{
+  "id": "punjab",
+  "display_name": "Government of Punjab (AG Punjab)",
+  "short_name": "Punjab",
+  "accounts_office": "Accountant General Punjab, Lahore / District Accounts Office",
+  "active_pay_chart": "RBPS-2022",
+  "pension": {
+    "default_pay_basis": "avg_36m",
+    "max_commutation_ratio": 0.35,
+    "allow_spa_in_pension": false,
+    "early_penalty_per_year": 0.03,
+    "early_penalty_cap": 0.20,
+    "spouse_family_pension_years_cap": 10,
+    "defined_contribution_cutoff_ym": "2025-01",
+    "dc_scheme_name": "Punjab Defined Contribution Pension Scheme Rules 2025"
+  },
+  "leave": {
+    "encashment_pay_basis": "initial_scale_pay",
+    "max_encashable_days": 365
+  },
+  "grants": {
+    "group_insurance_on_retirement_default": false,
+    "group_insurance_note": "In Punjab, Group Insurance is currently risk-only (death in service); superannuation does not pay a maturity refund.",
+    "benevolent_retirement_grant_mode": "months_basic_pay",
+    "benevolent_retirement_grant_value": 1.0,
+    "benevolent_grant_label": "Punjab Benevolent Fund Farewell Grant (1 mo Basic Pay)"
+  },
+  "symbolic_rules": [
+    {
+      "id": "PUN-LPR-INIT-01",
+      "category": "leave",
+      "title": "Punjab Leave Encashment Calculated on Initial Scale Pay (2023 Rule)",
+      "authority": "Punjab Finance Dept Amendment to Revised Leave Rules 1981 (June 2023)",
+      "severity": "warning",
+      "predicate": "jurisdiction == 'punjab'",
+      "summary": "Punjab's 2023 leave encashment amendment bases LPR cash encashment on the Initial Basic Pay of the employee's BPS scale rather than their running basic pay, significantly reducing lump-sum encashment.",
+      "recommended_action": "Compare Leave Encashment on Initial Pay vs. taking actual LPR off (where full running salary continues during leave) before submitting your LPR option.",
+      "keywords": ["punjab", "leave encashment", "initial pay", "lpr", "1981"]
+    },
+    {
+      "id": "PUN-PEN-36M-01",
+      "category": "pension",
+      "title": "Punjab 36-Month Average Basic Pay & Discontinued SPA (Dec 2024)",
+      "authority": "Punjab Civil Services Pension Rules Amendment (w.e.f. 2 Dec 2024)",
+      "severity": "warning",
+      "predicate": "jurisdiction == 'punjab'",
+      "summary": "Punjab computes pension on the last 36 months' average basic pay and excludes Senior Post Allowance, Special Pay, Technical Pay, and Qualification Pay from pensionable emoluments.",
+      "recommended_action": "Ensure your retirement budget reflects the 36-month average baseline and excluded allowances under Punjab's Dec 2024 notification.",
+      "keywords": ["punjab", "36 months", "senior post allowance", "pension reform", "ag punjab"]
+    }
+  ]
+}

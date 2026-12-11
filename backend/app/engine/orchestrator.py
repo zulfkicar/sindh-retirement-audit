@@ -17,11 +17,19 @@ from app.models import (
     EmployeeProfile,
     ProjectionAssumptions,
 )
+from app.rules_loader import VALID_JURISDICTIONS, load_rules_for_jurisdiction
 
 LOCAL_PROFILES_PATH = Path(__file__).resolve().parents[3] / "data" / "local_profiles.json"
 
 
 def evaluate_profile(profile: EmployeeProfile, rules: dict[str, Any]) -> dict[str, Any]:
+    effective_rules = rules
+    if (
+        "jurisdiction_config" not in rules
+        or rules["jurisdiction_config"].get("id") != profile.jurisdiction
+    ):
+        effective_rules = load_rules_for_jurisdiction(profile.jurisdiction)
+
     effective_profile = profile
     is_early = bool(
         profile.assumptions.early_retirement_ym
@@ -31,19 +39,21 @@ def evaluate_profile(profile: EmployeeProfile, rules: dict[str, Any]) -> dict[st
         effective_profile = deepcopy(profile)
         effective_profile.retirement_ym = profile.assumptions.early_retirement_ym  # type: ignore[assignment]
 
-    pay_proj = project_basic_pay_series(effective_profile, rules)
-    gp = reconstruct_gp_fund(effective_profile, rules)
+    pay_proj = project_basic_pay_series(effective_profile, effective_rules)
+    gp = reconstruct_gp_fund(effective_profile, effective_rules)
     leave = calculate_leave_account(
         profile=effective_profile,
         final_basic_pay=pay_proj["final_basic_pay"],
-        rules=rules["pension_and_grants"],
+        rules=effective_rules["pension_and_grants"],
         final_bps=pay_proj["final_bps"],
+        pay_scales=effective_rules.get("pay_scales"),
+        jurisdiction_config=effective_rules.get("jurisdiction_config"),
     )
     pension = calculate_pension_and_grants(
         profile=effective_profile,
         pay_projection=pay_proj,
         total_eol_months=leave["total_eol_months"],
-        rules=rules,
+        rules=effective_rules,
     )
 
     gross_lump_sum = (
@@ -56,9 +66,13 @@ def evaluate_profile(profile: EmployeeProfile, rules: dict[str, Any]) -> dict[st
     deductions = effective_profile.assumptions.pending_recoveries_hba_car
     net_lump_sum = max(0.0, gross_lump_sum - deductions)
 
+    j_cfg = effective_rules.get("jurisdiction_config", {})
     result_obj = {
         "profile_id": effective_profile.id,
         "profile_name": effective_profile.name,
+        "jurisdiction": j_cfg.get("id", effective_profile.jurisdiction),
+        "jurisdiction_name": j_cfg.get("display_name", "Government of Sindh (AG Sindh)"),
+        "accounts_office": j_cfg.get("accounts_office", "Accountant General Sindh, Karachi"),
         "retirement_ym": effective_profile.retirement_ym,
         "superannuation_ym": profile.retirement_ym,
         "is_early_retirement": is_early,
@@ -79,8 +93,49 @@ def evaluate_profile(profile: EmployeeProfile, rules: dict[str, Any]) -> dict[st
             "latest_ag_audit_variance": gp["latest_ag_audit_variance"],
         },
     }
-    result_obj["advisories"] = evaluate_symbolic_rules(effective_profile, result_obj, rules)
+    result_obj["advisories"] = evaluate_symbolic_rules(
+        effective_profile, result_obj, effective_rules
+    )
     return result_obj
+
+
+def compare_across_jurisdictions(profile: EmployeeProfile) -> dict[str, Any]:
+    """Evaluates the exact same career profile across all 5 Pakistani jurisdictions."""
+    rows: list[dict[str, Any]] = []
+    for j_id in VALID_JURISDICTIONS:
+        p_copy = deepcopy(profile)
+        p_copy.jurisdiction = j_id  # type: ignore[assignment]
+        j_rules = load_rules_for_jurisdiction(j_id)
+        res = evaluate_profile(p_copy, j_rules)
+        pg = res["pension_and_grants"]
+        lv = res["leave"]
+        s = res["summary"]
+        rows.append(
+            {
+                "jurisdiction": j_id,
+                "display_name": res["jurisdiction_name"],
+                "short_name": j_rules["jurisdiction_config"]["short_name"],
+                "accounts_office": res["accounts_office"],
+                "pay_basis": pg["pay_basis"],
+                "commutation_percentage": pg["commutation_percentage"],
+                "commutation_lump_sum": s["commutation_lump_sum"],
+                "gp_fund_final_balance": s["gp_fund_final_balance"],
+                "leave_encashment": s["leave_encashment"],
+                "leave_pay_basis": lv["encashment_pay_basis_label"],
+                "benevolent_farewell_grant": s["benevolent_farewell_grant"],
+                "group_insurance": s["group_insurance"],
+                "net_cash_at_retirement": s["net_cash_at_retirement"],
+                "monthly_net_pension": s["monthly_net_pension"],
+                "early_penalty_pct": pg["early_retirement_penalty_pct"],
+                "spouse_family_pension_years_cap": pg["spouse_family_pension_years_cap"],
+            }
+        )
+    return {
+        "profile_id": profile.id,
+        "profile_name": profile.name,
+        "active_jurisdiction": profile.jurisdiction,
+        "comparisons": rows,
+    }
 
 
 def evaluate_with_scenarios(

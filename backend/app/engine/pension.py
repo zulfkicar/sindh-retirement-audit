@@ -184,11 +184,14 @@ def project_basic_pay_series(
         )
 
     final_pay = series[-1]["basic_pay"]
+    last_24 = series[-24:]
+    avg_24 = _r0(sum((_d(x["basic_pay"]) for x in last_24), Decimal("0")) / _d(len(last_24)))
     last_36 = series[-36:]
     avg_36 = _r0(sum((_d(x["basic_pay"]) for x in last_36), Decimal("0")) / _d(len(last_36)))
 
     return {
         "final_basic_pay": final_pay,
+        "average_last_24_months_pay": avg_24,
         "average_last_36_months_pay": avg_36,
         "final_bps": series[-1]["bps"],
         "final_stage": series[-1]["stage"],
@@ -220,6 +223,9 @@ def calculate_pension_and_grants(
     pension_rules = rules["pension_and_grants"]["pension"]
     grant_rules = rules["pension_and_grants"]["grants"]
     comm_table = rules["commutation_table"]["age_next_birthday_factors"]
+    j_cfg = rules.get("jurisdiction_config", {})
+    j_pen = j_cfg.get("pension", {})
+    j_grants = j_cfg.get("grants", {})
 
     total_service_months = len(iter_months(profile.joining_ym, profile.retirement_ym)) - total_eol_months
     raw_service_years = max(0.0, total_service_months / 12.0)
@@ -232,27 +238,34 @@ def calculate_pension_and_grants(
         max(0, qualifying_years_unclamped),
     )
 
-    base_pay = (
-        pay_projection["average_last_36_months_pay"]
-        if profile.assumptions.use_36_month_average_pay
-        else pay_projection["final_basic_pay"]
-    )
+    default_pay_basis = j_pen.get("default_pay_basis", "last_pay")
+    if profile.assumptions.use_36_month_average_pay or default_pay_basis == "avg_36m":
+        base_pay = pay_projection["average_last_36_months_pay"]
+        pay_basis_label = "36-Month Average Basic Pay"
+    elif default_pay_basis == "avg_24m":
+        base_pay = pay_projection.get("average_last_24_months_pay", pay_projection["final_basic_pay"])
+        pay_basis_label = "24-Month Average Basic Pay (Federal Reform)"
+    else:
+        base_pay = pay_projection["final_basic_pay"]
+        pay_basis_label = "Last Drawn Basic Pay"
+
     final_bps = int(pay_projection["final_bps"])
 
-    # Senior Post Allowance (BPS-20+) is pensionable under Sindh/Pakistan rules
+    # Senior Post Allowance (BPS-20+) — discontinued in Punjab Dec 2024 pension reform
+    allow_spa = j_pen.get("allow_spa_in_pension", True)
     effective_spa = Decimal("0")
-    if final_bps >= 20:
-        effective_spa = (
-            _d(profile.senior_post_allowance)
-            if profile.senior_post_allowance > 0
-            else _d(pension_rules.get("bps20_senior_post_allowance_default", 1100))
-        )
-    elif profile.senior_post_allowance > 0:
-        effective_spa = _d(profile.senior_post_allowance)
+    if allow_spa:
+        if final_bps >= 20:
+            effective_spa = (
+                _d(profile.senior_post_allowance)
+                if profile.senior_post_allowance > 0
+                else _d(pension_rules.get("bps20_senior_post_allowance_default", 1100))
+            )
+        elif profile.senior_post_allowance > 0:
+            effective_spa = _d(profile.senior_post_allowance)
 
-    pensionable_emoluments = (
-        _d(base_pay) + _d(profile.additional_pensionable_pay) + effective_spa
-    )
+    addl_pay = _d(profile.additional_pensionable_pay) if allow_spa else Decimal("0")
+    pensionable_emoluments = _d(base_pay) + addl_pay + effective_spa
 
     gross_pension = (
         pensionable_emoluments
@@ -263,16 +276,25 @@ def calculate_pension_and_grants(
     completed_age, age_nb = compute_age_at_retirement(
         profile.date_of_birth, profile.retirement_ym
     )
-    penalty_map = pension_rules["early_retirement_penalty_by_age"]
-    early_penalty_ratio = _d(penalty_map.get(str(completed_age), 0.0))
-    if completed_age < 55:
-        early_penalty_ratio = _d(penalty_map.get("55", 0.10))
+    years_early = max(0, 60 - completed_age)
+    if "early_penalty_per_year" in j_pen:
+        early_penalty_ratio = min(
+            _d(j_pen.get("early_penalty_cap", 0.10)),
+            _d(years_early) * _d(j_pen["early_penalty_per_year"]),
+        )
+    else:
+        penalty_map = pension_rules["early_retirement_penalty_by_age"]
+        early_penalty_ratio = _d(penalty_map.get(str(completed_age), 0.0))
+        if completed_age < 55:
+            early_penalty_ratio = _d(penalty_map.get("55", 0.10))
     if early_penalty_ratio > 0:
         gross_pension = gross_pension * (Decimal("1") - early_penalty_ratio)
 
     voluntary_eligible = completed_age >= 60 or raw_service_years >= 25.0
 
-    comm_ratio = _d(profile.assumptions.commutation_percentage) / Decimal("100")
+    max_comm_pct = float(_d(j_pen.get("max_commutation_ratio", 0.35)) * Decimal("100"))
+    effective_comm_pct = min(profile.assumptions.commutation_percentage, max_comm_pct)
+    comm_ratio = _d(effective_comm_pct) / Decimal("100")
     commuted_monthly = gross_pension * comm_ratio
     net_base_pension = gross_pension - commuted_monthly
 
@@ -304,13 +326,23 @@ def calculate_pension_and_grants(
         net_base_pension + medical_allowance + pension_increases + monthly_orderly_allowance
     )
 
-    # Benevolent Fund Farewell Grant (1 month's last basic pay)
-    farewell_grant = _d(pay_projection["final_basic_pay"]) * _d(
-        grant_rules["benevolent_farewell_grant_months_basic_pay"]
-    )
+    # Benevolent Fund Farewell / Retirement Grant
+    bf_mode = j_grants.get("benevolent_retirement_grant_mode", "months_basic_pay")
+    if bf_mode == "fixed_by_bps_tier":
+        base_fixed = _d(j_grants.get("benevolent_retirement_grant_value", 500000))
+        farewell_grant = base_fixed if final_bps >= 16 else (base_fixed * Decimal("0.5"))
+    else:
+        months_mult = _d(
+            j_grants.get(
+                "benevolent_retirement_grant_value",
+                grant_rules["benevolent_farewell_grant_months_basic_pay"],
+            )
+        )
+        farewell_grant = _d(pay_projection["final_basic_pay"]) * months_mult
 
-    # Group Insurance (Default Rs. 0 in Sindh unless toggled on; auto-uses BPS sum assured if override is 0)
-    if profile.assumptions.include_group_insurance_refund:
+    # Group Insurance (Paid on retirement by default in KP & Balochistan; optional toggle elsewhere)
+    gi_default_on = bool(j_grants.get("group_insurance_on_retirement_default", False))
+    if profile.assumptions.include_group_insurance_refund or gi_default_on:
         if profile.assumptions.group_insurance_override_amount > 0:
             group_insurance = _d(profile.assumptions.group_insurance_override_amount)
         else:
@@ -320,6 +352,9 @@ def calculate_pension_and_grants(
         group_insurance = Decimal("0")
 
     return {
+        "jurisdiction": j_cfg.get("id", profile.jurisdiction),
+        "jurisdiction_name": j_cfg.get("display_name", "Government of Sindh (AG Sindh)"),
+        "accounts_office": j_cfg.get("accounts_office", "Accountant General Sindh, Karachi"),
         "qualifying_service_years_raw": round(raw_service_years, 2),
         "qualifying_service_years_counted": qualifying_years,
         "age_next_birthday": age_nb,
@@ -328,11 +363,10 @@ def calculate_pension_and_grants(
         "voluntary_retirement_eligible": voluntary_eligible,
         "senior_post_allowance_included": _r0(effective_spa),
         "pensionable_emoluments": _r0(pensionable_emoluments),
-        "pay_basis": "36-Month Average Basic Pay"
-        if profile.assumptions.use_36_month_average_pay
-        else "Last Drawn Basic Pay",
+        "pay_basis": pay_basis_label,
         "gross_monthly_pension": _r0(gross_pension),
-        "commutation_percentage": profile.assumptions.commutation_percentage,
+        "commutation_percentage": effective_comm_pct,
+        "max_commutation_percentage": max_comm_pct,
         "commuted_monthly_portion": _r0(commuted_monthly),
         "commutation_lump_sum": _r0(commutation_lump_sum),
         "net_monthly_pension_base": _r0(net_base_pension),
@@ -340,7 +374,8 @@ def calculate_pension_and_grants(
         "monthly_orderly_allowance": _r0(monthly_orderly_allowance),
         "monthly_pension_increases": _r0(pension_increases),
         "total_monthly_pension": _r0(total_monthly_pension),
+        "spouse_family_pension_years_cap": j_pen.get("spouse_family_pension_years_cap"),
         "benevolent_farewell_grant": _r0(farewell_grant),
         "group_insurance_payout": _r0(group_insurance),
-        "group_insurance_note": grant_rules["group_insurance_note"],
+        "group_insurance_note": j_grants.get("group_insurance_note", grant_rules["group_insurance_note"]),
     }

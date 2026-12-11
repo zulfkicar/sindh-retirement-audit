@@ -1,0 +1,52 @@
+{
+  "id": "kp",
+  "display_name": "Government of Khyber Pakhtunkhwa (AG KP)",
+  "short_name": "KP",
+  "accounts_office": "Accountant General Khyber Pakhtunkhwa, Peshawar",
+  "active_pay_chart": "RBPS-2022",
+  "pension": {
+    "default_pay_basis": "last_pay",
+    "max_commutation_ratio": 0.35,
+    "allow_spa_in_pension": true,
+    "early_penalty_per_year": 0.02,
+    "early_penalty_cap": 0.10,
+    "spouse_family_pension_years_cap": null,
+    "defined_contribution_cutoff_ym": "2022-08",
+    "dc_scheme_name": "KP Contributory Provident (CP) Fund Rules 2022 (10% emp + 12% govt)"
+  },
+  "leave": {
+    "encashment_pay_basis": "running_basic_pay",
+    "max_encashable_days": 365
+  },
+  "grants": {
+    "group_insurance_on_retirement_default": true,
+    "group_insurance_note": "KP pays a lump-sum Retirement Benefit under the KP Retirement Benefits & Death Compensation (RB&DC) Fund upon superannuation.",
+    "benevolent_retirement_grant_mode": "fixed_by_bps_tier",
+    "benevolent_retirement_grant_value": 500000,
+    "benevolent_grant_label": "KP Benevolent Fund Retirement Grant (Rs. 500,000 for BPS-16+)"
+  },
+  "symbolic_rules": [
+    {
+      "id": "KP-RBDC-01",
+      "category": "grants",
+      "title": "KP Retirement Benefits & Death Compensation (RB&DC) + BF Grant",
+      "authority": "KP Civil Servants Retirement Benefits & Death Compensation Act & KP BF Board",
+      "severity": "opportunity",
+      "predicate": "jurisdiction == 'kp'",
+      "summary": "Unlike Sindh and Punjab, KP civil servants receive lump-sum RB&DC / Group Insurance maturity payouts plus the KP Benevolent Fund retirement grant (Rs. 500,000 for BPS-16+) on superannuation.",
+      "recommended_action": "File both your RB&DC final claim and KP Benevolent Fund Retirement Grant application through your DDO at retirement.",
+      "keywords": ["kp", "khyber pakhtunkhwa", "rbdc", "group insurance", "retirement grant"]
+    },
+    {
+      "id": "KP-CP-2022-01",
+      "category": "pension",
+      "title": "KP Contributory Provident (CP) Fund Cutoff — August 2022",
+      "authority": "Khyber Pakhtunkhwa Contributory Provident Fund Rules, 2022",
+      "severity": "action_required",
+      "predicate": "jurisdiction == 'kp' and joining_ym >= '2022-08'",
+      "summary": "KP was the first province to transition newly recruited civil servants (from Aug 2022) to the Contributory Provident / Defined Contribution Pension scheme (10% employee + 12% govt).",
+      "recommended_action": "Verify your CP Fund Pension Fund Manager statement rather than legacy Defined Benefit pension formulas.",
+      "keywords": ["kp", "cp fund", "2022", "defined contribution"]
+    }
+  ]
+}

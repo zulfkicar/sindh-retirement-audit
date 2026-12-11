@@ -138,6 +138,10 @@ class ProjectionAssumptions(BaseModel):
 class EmployeeProfile(BaseModel):
     id: str
     name: str
+    jurisdiction: Literal["sindh", "federal", "punjab", "kp", "balochistan"] = Field(
+        default="sindh",
+        description="Pakistan government jurisdiction governing pension, leave, and grant rules",
+    )
     relation: str = Field(default="Parent")
     department: str = Field(default="College Education Department, Govt of Sindh")
     department_type: Literal["vacation", "non_vacation"] = Field(default="non_vacation")
@@ -202,6 +206,7 @@ class ParsedSlipLoan(BaseModel):
 class ParsedSlipResponse(BaseModel):
     template_detected: str  # e.g. "AG Sindh SAP APPM 4.6.12.9"
     slip_ym: Optional[str] = None
+    jurisdiction: Optional[Literal["sindh", "federal", "punjab", "kp", "balochistan"]] = None
     scale_regime: Optional[Literal["RBPS-2022", "RBPS-2026"]] = None
     name: Optional[str] = None
     personnel_number: Optional[str] = None

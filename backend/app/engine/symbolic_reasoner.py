@@ -240,6 +240,51 @@ def evaluate_symbolic_rules(
             f"({_fmt_pkr(leave['potential_encashment_amount'])}) before the 15-month cutoff ({deadline_ym}) per Sindh Leave Rules Rule 20.",
         )
 
+    # 14. Multi-Jurisdiction Specific Statutory Advisories (Federal, Punjab, KP, Balochistan)
+    j_id = profile.jurisdiction
+    if j_id == "federal":
+        emit(
+            "FED-PEN-24M-01",
+            f"Federal (AGPR) mode active: Pension uses {pg['pay_basis']} ({_fmt_pkr(pg['pensionable_emoluments'])}) "
+            f"and caps commutation at {pg.get('max_commutation_percentage', 25):g}%.",
+        )
+        emit(
+            "FED-FAM-10Y-01",
+            "Under Federal Pension Reforms (2024/2025), surviving-spouse family pension is capped at 10 years post-demise.",
+        )
+        if profile.joining_ym >= "2024-07":
+            emit(
+                "FED-VPS-2024-01",
+                f"Joining month {profile.joining_ym} is on/after 1 Jul 2024 (Federal FGDC / VPS Defined Contribution cutoff).",
+            )
+    elif j_id == "punjab":
+        emit(
+            "PUN-LPR-INIT-01",
+            f"Punjab 2023 Leave Encashment Rule active: LPR cash encashment uses {leave.get('encashment_pay_basis_label', 'Initial Scale Pay')} "
+            f"({_fmt_pkr(leave['encashment_base_monthly'])}/mo), yielding {_fmt_pkr(leave['potential_encashment_amount'])}.",
+        )
+        emit(
+            "PUN-PEN-36M-01",
+            f"Punjab Dec 2024 Pension Reform active: uses 36-month average basic pay ({_fmt_pkr(pg['pensionable_emoluments'])}) "
+            f"and excludes Senior Post / Special Pay from pensionable emoluments.",
+        )
+    elif j_id == "kp":
+        emit(
+            "KP-RBDC-01",
+            f"KP statutory retirement lump sums included: RB&DC / Group Insurance ({_fmt_pkr(pg['group_insurance_payout'])}) "
+            f"+ KP Benevolent Fund Grant ({_fmt_pkr(pg['benevolent_farewell_grant'])}).",
+        )
+        if profile.joining_ym >= "2022-08":
+            emit(
+                "KP-CP-2022-01",
+                f"Joining month {profile.joining_ym} falls on/after Aug 2022 (KP Contributory Provident Fund Rules 2022).",
+            )
+    elif j_id == "balochistan":
+        emit(
+            "BAL-GI-ACT-01",
+            f"Balochistan Group Insurance Act maturity payout included automatically: {_fmt_pkr(pg['group_insurance_payout'])} for BPS-{pay['final_bps']}.",
+        )
+
     # Order by severity priority
     order = {"action_required": 0, "opportunity": 1, "warning": 2, "info": 3}
     advisories.sort(key=lambda a: order.get(a["severity"], 9))

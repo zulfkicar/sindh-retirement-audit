@@ -24,6 +24,8 @@ def calculate_leave_account(
     final_basic_pay: float,
     rules: dict[str, Any],
     final_bps: int | None = None,
+    pay_scales: dict[str, Any] | None = None,
+    jurisdiction_config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
     Implements Sindh Civil Servants Leave Rules, 1986 (Rule 5 & Rule 20)
@@ -119,16 +121,36 @@ def calculate_leave_account(
     eligible_lpr_days = min(balance_days, max_encash_days)
 
     effective_bps = final_bps if final_bps is not None else profile.current_bps
-    effective_spa = (
-        _d(profile.senior_post_allowance)
-        if profile.senior_post_allowance > 0
-        else (
-            _d(rules.get("pension", {}).get("bps20_senior_post_allowance_default", 1100))
-            if effective_bps >= 20
-            else Decimal("0")
+    j_leave = (jurisdiction_config or {}).get("leave", {})
+    j_pen = (jurisdiction_config or {}).get("pension", {})
+    encash_basis_mode = j_leave.get("encashment_pay_basis", "running_basic_pay")
+
+    if encash_basis_mode == "initial_scale_pay" and pay_scales:
+        chart_name = (jurisdiction_config or {}).get("active_pay_chart", "RBPS-2022")
+        chart_scales = pay_scales.get("charts", {}).get(chart_name, {}).get("scales", {})
+        scale_row = chart_scales.get(str(effective_bps))
+        base_pay_for_leave = _d(scale_row["initial"]) if scale_row else _d(final_basic_pay)
+        effective_spa = Decimal("0")
+        encash_basis_label = f"Initial Pay of BPS-{effective_bps} ({chart_name})"
+    else:
+        base_pay_for_leave = _d(final_basic_pay)
+        allow_spa = j_pen.get("allow_spa_in_pension", True)
+        effective_spa = (
+            Decimal("0")
+            if not allow_spa
+            else (
+                _d(profile.senior_post_allowance)
+                if profile.senior_post_allowance > 0
+                else (
+                    _d(rules.get("pension", {}).get("bps20_senior_post_allowance_default", 1100))
+                    if effective_bps >= 20
+                    else Decimal("0")
+                )
+            )
         )
-    )
-    encash_base = _d(final_basic_pay) + effective_spa
+        encash_basis_label = "Running Basic Pay (+ SPA if BPS-20+)"
+
+    encash_base = base_pay_for_leave + effective_spa
     potential_encashment = (encash_base / divisor) * eligible_lpr_days
 
     actual_encashment = (
@@ -145,6 +167,7 @@ def calculate_leave_account(
         "eligible_days_capped_365": _r2(eligible_lpr_days),
         "shortfall_from_365_days": _r2(max(Decimal("0"), max_encash_days - balance_days)),
         "lpr_option": profile.assumptions.lpr_option,
+        "encashment_pay_basis_label": encash_basis_label,
         "encashment_base_monthly": _r0(encash_base),
         "potential_encashment_amount": _r0(potential_encashment),
         "actual_encashment_amount": _r0(actual_encashment),

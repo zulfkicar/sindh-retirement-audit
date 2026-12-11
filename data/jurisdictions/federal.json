@@ -1,0 +1,63 @@
+{
+  "id": "federal",
+  "display_name": "Federal Government (AGPR)",
+  "short_name": "Federal",
+  "accounts_office": "Accountant General Pakistan Revenues (AGPR)",
+  "active_pay_chart": "RBPS-2022",
+  "pension": {
+    "default_pay_basis": "avg_24m",
+    "max_commutation_ratio": 0.25,
+    "allow_spa_in_pension": true,
+    "early_penalty_per_year": 0.03,
+    "early_penalty_cap": 0.20,
+    "spouse_family_pension_years_cap": 10,
+    "defined_contribution_cutoff_ym": "2024-07",
+    "dc_scheme_name": "Federal Government Defined Contribution (FGDC / VPS) Pension Rules 2024 (10% emp + 12% govt)"
+  },
+  "leave": {
+    "encashment_pay_basis": "running_basic_pay",
+    "max_encashable_days": 365
+  },
+  "grants": {
+    "group_insurance_on_retirement_default": false,
+    "group_insurance_note": "Federal Employees Benevolent & Group Insurance Fund (FEBGIF) Group Insurance covers death in service; normal superannuation receives no maturity refund.",
+    "benevolent_retirement_grant_mode": "months_basic_pay",
+    "benevolent_retirement_grant_value": 1.0,
+    "benevolent_grant_label": "FEBGIF Farewell Grant (1 mo Basic Pay)"
+  },
+  "symbolic_rules": [
+    {
+      "id": "FED-PEN-24M-01",
+      "category": "pension",
+      "title": "Federal 24-Month Average Pension Base & 25% Commutation Cap",
+      "authority": "Federal Finance Division Pension Reforms (2024/2025 O.M.)",
+      "severity": "info",
+      "predicate": "jurisdiction == 'federal'",
+      "summary": "Under Federal pension reforms, gross pension is calculated on the average of the last 24 months of basic pay (rather than last drawn pay) and maximum commutation is capped at 25%.",
+      "recommended_action": "Verify whether your retirement date falls under the reformed 24-month average and 25% commutation cap when preparing AGPR pension papers.",
+      "keywords": ["federal", "agpr", "24 months", "25%", "commutation", "pension reform"]
+    },
+    {
+      "id": "FED-FAM-10Y-01",
+      "category": "pension",
+      "title": "Federal Family Pension 10-Year Spouse Duration Cap",
+      "authority": "Federal Finance Division Pension Reforms (2024/2025)",
+      "severity": "warning",
+      "predicate": "jurisdiction == 'federal'",
+      "summary": "Federal pension reforms cap standard surviving-spouse family pension to 10 years following the pensioner's demise (with lifelong exceptions retained for disabled children).",
+      "recommended_action": "Account for the 10-year spouse family pension window in long-term household cashflow planning.",
+      "keywords": ["federal", "family pension", "10 years", "spouse", "agpr"]
+    },
+    {
+      "id": "FED-VPS-2024-01",
+      "category": "pension",
+      "title": "Federal Defined Contribution (FGDC / VPS) Cutoff — July 1, 2024",
+      "authority": "Federal Government Defined Contribution Pension Scheme (w.e.f. 1 Jul 2024)",
+      "severity": "action_required",
+      "predicate": "jurisdiction == 'federal' and joining_ym >= '2024-07'",
+      "summary": "Federal civil servants appointed on or after July 1, 2024 fall under the Defined Contribution / VPS scheme (10% employee + 12% government contribution) instead of legacy Defined Benefit pension.",
+      "recommended_action": "Confirm your appointment notification and VPS Pension Fund Manager enrollment with AGPR.",
+      "keywords": ["federal", "vps", "defined contribution", "2024", "fgdc"]
+    }
+  ]
+}

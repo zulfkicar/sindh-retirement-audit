@@ -1,0 +1,41 @@
+{
+  "id": "balochistan",
+  "display_name": "Government of Balochistan (AG Balochistan)",
+  "short_name": "Balochistan",
+  "accounts_office": "Accountant General Balochistan, Quetta",
+  "active_pay_chart": "RBPS-2022",
+  "pension": {
+    "default_pay_basis": "last_pay",
+    "max_commutation_ratio": 0.35,
+    "allow_spa_in_pension": true,
+    "early_penalty_per_year": 0.02,
+    "early_penalty_cap": 0.10,
+    "spouse_family_pension_years_cap": null,
+    "defined_contribution_cutoff_ym": null,
+    "dc_scheme_name": "Legacy Defined Benefit Scheme"
+  },
+  "leave": {
+    "encashment_pay_basis": "running_basic_pay",
+    "max_encashable_days": 365
+  },
+  "grants": {
+    "group_insurance_on_retirement_default": true,
+    "group_insurance_note": "Under the Balochistan Provincial Employees Group Insurance Act, retiring civil servants receive the full grade-wise Sum Assured on superannuation (e.g., Rs. 850,000 for BPS-19).",
+    "benevolent_retirement_grant_mode": "months_basic_pay",
+    "benevolent_retirement_grant_value": 1.0,
+    "benevolent_grant_label": "Balochistan Benevolent Fund Farewell Grant (1 mo Basic Pay)"
+  },
+  "symbolic_rules": [
+    {
+      "id": "BAL-GI-ACT-01",
+      "category": "grants",
+      "title": "Balochistan Statutory Group Insurance Maturity Payout on Retirement",
+      "authority": "Balochistan Provincial Employees Group Insurance Act",
+      "severity": "opportunity",
+      "predicate": "jurisdiction == 'balochistan'",
+      "summary": "Under Balochistan's Group Insurance Act, retiring civil servants receive their grade-wise Sum Assured upon normal superannuation (e.g., Rs. 850,000 for BPS-19, Rs. 1,000,000 for BPS-20).",
+      "recommended_action": "Submit your Group Insurance maturity claim form along with your retirement notification to the Balochistan Group Insurance Board.",
+      "keywords": ["balochistan", "group insurance", "sum assured", "850000", "retirement"]
+    }
+  ]
+}

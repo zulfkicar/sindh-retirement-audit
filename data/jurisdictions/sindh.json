@@ -1,0 +1,29 @@
+{
+  "id": "sindh",
+  "display_name": "Government of Sindh (AG Sindh)",
+  "short_name": "Sindh",
+  "accounts_office": "Accountant General Sindh, Karachi",
+  "active_pay_chart": "RBPS-2026",
+  "pension": {
+    "default_pay_basis": "last_pay",
+    "max_commutation_ratio": 0.35,
+    "allow_spa_in_pension": true,
+    "early_penalty_per_year": 0.02,
+    "early_penalty_cap": 0.10,
+    "spouse_family_pension_years_cap": null,
+    "defined_contribution_cutoff_ym": "2025-07",
+    "dc_scheme_name": "Sindh Defined Contribution Pension Rules 2025"
+  },
+  "leave": {
+    "encashment_pay_basis": "running_basic_pay",
+    "max_encashable_days": 365
+  },
+  "grants": {
+    "group_insurance_on_retirement_default": false,
+    "group_insurance_note": "In Sindh, Group Insurance (State Life) is currently risk-only (in-service death / 5 yrs post-retirement), not a maturity refund on superannuation.",
+    "benevolent_retirement_grant_mode": "months_basic_pay",
+    "benevolent_retirement_grant_value": 1.0,
+    "benevolent_grant_label": "Sindh Benevolent Fund Farewell Grant (1 mo Basic Pay)"
+  },
+  "symbolic_rules": []
+}

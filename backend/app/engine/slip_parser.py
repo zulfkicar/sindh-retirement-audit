@@ -599,9 +599,23 @@ def parse_slip_text(text: str, pay_scales: dict[str, Any]) -> ParsedSlipResponse
             "Document header did not explicitly match AG Sindh SAP APPM 4.6.12.9; verify all extracted values manually."
         )
 
+    # Auto-detect Pakistan jurisdiction from SAP / PIFRA header text
+    detected_jurisdiction: Optional[str] = None
+    if re.search(r"Accountant\s+General\s+Pakistan\s+Revenues|AGPR|Federal\s+Government", text, re.IGNORECASE):
+        detected_jurisdiction = "federal"
+    elif re.search(r"Government\s+of\s+(?:the\s+)?Punjab|Accountant\s+General\s+Punjab", text, re.IGNORECASE):
+        detected_jurisdiction = "punjab"
+    elif re.search(r"Khyber\s+Pakhtunkhwa|Accountant\s+General\s+K\.?P\.?", text, re.IGNORECASE):
+        detected_jurisdiction = "kp"
+    elif re.search(r"Balochistan", text, re.IGNORECASE):
+        detected_jurisdiction = "balochistan"
+    elif re.search(r"Government\s+of\s+Sindh|Accountant\s+General\s+Sind", text, re.IGNORECASE):
+        detected_jurisdiction = "sindh"
+
     return ParsedSlipResponse(
         template_detected=template_detected,
         slip_ym=slip_ym,
+        jurisdiction=detected_jurisdiction,  # type: ignore[arg-type]
         scale_regime=scale_regime,  # type: ignore[arg-type]
         name=name,
         personnel_number=personnel_number,
