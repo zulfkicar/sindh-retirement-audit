@@ -61,9 +61,13 @@ async function getPyodide(): Promise<any> {
 import sys, json
 if "/app/backend" not in sys.path:
     sys.path.insert(0, "/app/backend")
-from app.rules_loader import load_all_rules, reload_rules
+from app.rules_loader import load_all_rules, load_rules_for_jurisdiction, reload_rules
 from app.models import EmployeeProfile
-from app.engine.orchestrator import evaluate_with_scenarios, get_starter_presets
+from app.engine.orchestrator import (
+    compare_across_jurisdictions,
+    evaluate_with_scenarios,
+    get_starter_presets,
+)
 from app.engine.calibration import calibrate_from_rules
 from app.engine.monte_carlo import SimulationConfig, run_monte_carlo
 from app.export_letter import generate_reconciliation_letter_html
@@ -117,7 +121,19 @@ export async function pyCalculateRetirement(
   py.globals.set("_profile_json", JSON.stringify(profile));
   const out: string = await py.runPythonAsync(`
 _p = EmployeeProfile.model_validate_json(_profile_json)
-json.dumps(evaluate_with_scenarios(_p, load_all_rules()))
+json.dumps(evaluate_with_scenarios(_p, load_rules_for_jurisdiction(_p.jurisdiction)))
+`);
+  return JSON.parse(out);
+}
+
+export async function pyCompareJurisdictions(
+  profile: EmployeeProfile
+): Promise<Record<string, any>> {
+  const py = await getPyodide();
+  py.globals.set("_profile_json", JSON.stringify(profile));
+  const out: string = await py.runPythonAsync(`
+_p = EmployeeProfile.model_validate_json(_profile_json)
+json.dumps(compare_across_jurisdictions(_p))
 `);
   return JSON.parse(out);
 }

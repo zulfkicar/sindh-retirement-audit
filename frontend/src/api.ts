@@ -11,6 +11,7 @@ import {
   pyApplyRuleUpdate,
   pyBuildAuditExcelBytes,
   pyCalculateRetirement,
+  pyCompareJurisdictions,
   pyFetchCalibration,
   pyFetchPresets,
   pyFetchRules,
@@ -63,6 +64,22 @@ export async function calculateRetirement(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: "Calculation failed" }));
+    throw new Error(err.detail || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function compareJurisdictions(
+  profile: EmployeeProfile
+): Promise<Record<string, any>> {
+  if (IS_STATIC_PYODIDE) return pyCompareJurisdictions(profile);
+  const res = await fetch(`${API_BASE}/api/compare-jurisdictions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Comparison failed" }));
     throw new Error(err.detail || `HTTP ${res.status}`);
   }
   return res.json();

@@ -24,6 +24,7 @@ function collectDir(absDir, relPrefix, ext) {
 
 collectDir(path.join(repoRoot, "backend", "app"), "backend/app", ".py");
 collectDir(path.join(repoRoot, "data", "sindh_rules"), "data/sindh_rules", ".json");
+collectDir(path.join(repoRoot, "data", "jurisdictions"), "data/jurisdictions", ".json");
 
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, JSON.stringify({ files }), "utf-8");

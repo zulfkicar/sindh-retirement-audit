@@ -65,9 +65,12 @@ export interface ProjectionAssumptions {
   pending_recoveries_hba_car: number;
 }
 
+export type JurisdictionId = "sindh" | "federal" | "punjab" | "kp" | "balochistan";
+
 export interface EmployeeProfile {
   id: string;
   name: string;
+  jurisdiction?: JurisdictionId;
   relation: string;
   department: string;
   department_type?: "vacation" | "non_vacation";

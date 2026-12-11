@@ -7,6 +7,7 @@ import {
   Download,
   FileJson,
   FileSpreadsheet,
+  Globe2,
   LayoutDashboard,
   Plus,
   RotateCcw,
@@ -30,6 +31,7 @@ import { GpFundAuditTab } from "./components/GpFundAuditTab";
 import { LeaveAccountTab } from "./components/LeaveAccountTab";
 import { SimulationTab } from "./components/SimulationTab";
 import { HouseholdTab } from "./components/HouseholdTab";
+import { JurisdictionCompareTab } from "./components/JurisdictionCompareTab";
 import { ProfileSettingsTab } from "./components/ProfileSettingsTab";
 import { RulesReferenceTab } from "./components/RulesReferenceTab";
 import {
@@ -205,6 +207,7 @@ type TabId =
   | "leave"
   | "simulate"
   | "household"
+  | "compare"
   | "settings"
   | "rules";
 
@@ -390,6 +393,7 @@ export function App() {
     { id: "leave", label: "Leave & LPR", icon: <CalendarDays className="w-4 h-4" /> },
     { id: "simulate", label: "Monte Carlo", icon: <Sparkles className="w-4 h-4" /> },
     { id: "household", label: "Household & Real PKR", icon: <Users className="w-4 h-4" /> },
+    { id: "compare", label: "Compare Provinces", icon: <Globe2 className="w-4 h-4" /> },
     { id: "settings", label: "Profile Inputs", icon: <Settings2 className="w-4 h-4" /> },
     { id: "rules", label: "Sindh Rules", icon: <BookOpen className="w-4 h-4" /> },
   ];
@@ -403,11 +407,30 @@ export function App() {
             <div className="flex items-center gap-2">
               <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
               <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
-                Sindh Govt Retirement & GP Fund Audit
+                Pakistan Civil Service Retirement &amp; GP Fund Audit
               </h1>
+              {activeProfile && (
+                <select
+                  aria-label="Select jurisdiction"
+                  value={activeProfile.jurisdiction || "sindh"}
+                  onChange={(e) =>
+                    handleUpdateProfile({
+                      ...activeProfile,
+                      jurisdiction: e.target.value as any,
+                    })
+                  }
+                  className="ml-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="sindh">Sindh (AG Sindh)</option>
+                  <option value="federal">Federal (AGPR)</option>
+                  <option value="punjab">Punjab (AG Punjab)</option>
+                  <option value="kp">KP (AG KP)</option>
+                  <option value="balochistan">Balochistan</option>
+                </select>
+              )}
             </div>
             <p className="text-xs text-slate-500">
-              Government of Sindh · BPS-1–22 Audit &amp; Projection Engine (RBPS-2026)
+              Federal &amp; Provincial Audit, Neuro-Symbolic Rules &amp; Monte Carlo Engine (BPS-1 to BPS-22)
             </p>
           </div>
 
@@ -593,6 +616,14 @@ export function App() {
             )}
             {activeTab === "simulate" && <SimulationTab profile={activeProfile} />}
             {activeTab === "household" && <HouseholdTab profiles={profiles} />}
+            {activeTab === "compare" && (
+              <JurisdictionCompareTab
+                profile={activeProfile}
+                onSelectJurisdiction={(j) =>
+                  handleUpdateProfile({ ...activeProfile, jurisdiction: j })
+                }
+              />
+            )}
             {activeTab === "settings" && (
               <ProfileSettingsTab
                 profile={activeProfile}
